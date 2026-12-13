@@ -1,0 +1,5 @@
+user = postfix
+password = CHANGEME
+hosts = localhost
+dbname = vboxadm
+query = /* vitual_domain_maps.cf */ SELECT name FROM domains WHERE name = '%s' AND is_active AND deleted_at IS NULL

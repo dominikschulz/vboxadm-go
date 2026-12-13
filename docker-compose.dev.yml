@@ -1,0 +1,11 @@
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-devrootpassword}
+      - MYSQL_USER=vboxadm
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-devpassword}
+      - MYSQL_DATABASE=vboxadm
+    ports:
+      - "127.0.0.1:3306:3306"
+    restart: unless-stopped

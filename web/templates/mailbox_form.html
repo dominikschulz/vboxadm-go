@@ -1,0 +1,200 @@
+{{template "layout/header" .}}
+            {{if .Mailbox.ID}}
+                {{$addr := .Mailbox.LocalPart}}
+                {{if .DomainName}}{{$addr = printf "%s@%s" .Mailbox.LocalPart .DomainName}}{{end}}
+                <div class="content-header">
+                    {{if .PasswordResetOnly}}
+                    <h2>{{t "mailboxes.reset_pw_heading" $addr}}</h2>
+                    {{else}}
+                    <h2>{{t "mailboxes.edit_heading" $addr}}</h2>
+                    {{end}}
+                    {{if .DomainName}}
+                        {{$wm := webmailURL (printf "%s@%s" .Mailbox.LocalPart .DomainName)}}
+                        {{if $wm}}
+                        <a href="{{$wm}}" class="btn btn-outline btn-sm" {{if or (not $.Webmail.Enabled) $.Webmail.NewTab}}target="_blank" rel="noopener noreferrer"{{end}}>{{t "common.open_webmail"}} &nearr;</a>
+                        {{end}}
+                    {{end}}
+                </div>
+            <form action="/mailboxes/edit/{{.Mailbox.ID}}" method="post" class="form-layout" id="mailbox-form">
+            {{else}}
+            <h2>{{t "mailboxes.create_heading"}}</h2>
+            <form action="/mailboxes/new" method="post" class="form-layout" id="mailbox-form">
+            {{end}}
+
+                <div class="form-group">
+                    <label for="local_part">{{t "mailboxes.username_label"}}</label>
+                    <div class="input-group">
+                        {{if and (not .PasswordResetOnly) (or .CanEditAdminFields .IsDomainAdmin .IsSiteAdmin)}}
+                        <input type="text" id="local_part" name="local_part" value="{{.Mailbox.LocalPart}}" required>
+                        <span>@</span>
+                        <select id="domain_id" name="domain_id" required>
+                            <option value="">{{t "common.select_domain"}}</option>
+                            {{range .Domains}}
+                            <option value="{{.ID}}" {{if eq .ID $.Mailbox.DomainID}}selected{{end}}>{{.Name}}</option>
+                            {{end}}
+                        </select>
+                        {{else}}
+                        <input type="text" id="local_part" value="{{.Mailbox.LocalPart}}" readonly disabled>
+                        <span>@</span>
+                        <select id="domain_id" disabled>
+                            {{range .Domains}}
+                            <option value="{{.ID}}" {{if eq .ID $.Mailbox.DomainID}}selected{{end}}>{{.Name}}</option>
+                            {{end}}
+                        </select>
+                        {{end}}
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">{{t "auth.password_label"}}</label>
+                    <div class="password-input-row">
+                        <input type="password" id="password" name="password" autocomplete="new-password" {{if or (not .Mailbox.ID) .PasswordResetOnly}}required{{end}}>
+                        <button type="button" class="btn btn-secondary btn-sm" id="toggle-password-btn" data-toggle-password="password,password_confirm" data-label-show="{{t "common.show"}}" data-label-hide="{{t "common.hide"}}" aria-pressed="false">{{t "common.show"}}</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="generate-password-btn">{{t "common.generate_strong"}}</button>
+                        <button type="button" class="btn btn-outline btn-sm" id="copy-password-btn" data-label-copy="{{t "common.copy"}}" data-label-copied="{{t "common.copied"}}" hidden>{{t "common.copy"}}</button>
+                    </div>
+                    {{if and .Mailbox.ID (not .PasswordResetOnly)}}<small>{{t "mailboxes.password_keep_hint"}}</small>{{end}}
+                </div>
+
+                <div class="form-group">
+                    <label for="password_confirm">{{t "mailboxes.password_confirm_label"}}</label>
+                    <input type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" data-mismatch-error="{{t "mailboxes.err_password_mismatch"}}" {{if or (not .Mailbox.ID) .PasswordResetOnly}}required{{end}}>
+                </div>
+
+                {{if not .PasswordResetOnly}}
+                <div class="form-group">
+                    <label for="name">{{t "mailboxes.full_name_label"}}</label>
+                    <input type="text" id="name" name="name" value="{{.Mailbox.Name}}">
+                </div>
+
+                {{if and .Mailbox.ID .Mailbox.QuotaUsed.Valid}}
+                <div class="form-group">
+                    <label>{{t "mailboxes.quota_usage_label"}}</label>
+                    <div class="quota-summary-box">
+                        {{if gt .Mailbox.Quota 0}}
+                            {{$pct := quotaPercent .Mailbox.QuotaUsed.Int64 .Mailbox.Quota}}
+                            {{$pctExact := quotaPercentExact .Mailbox.QuotaUsed.Int64 .Mailbox.Quota}}
+                            {{$cls := quotaStatusClass .Mailbox.QuotaUsed.Int64 .Mailbox.Quota}}
+                            <div class="quota-summary-row">
+                                <strong>{{t "mailboxes.quota_of_limit" (formatBytes .Mailbox.QuotaUsed.Int64) (formatBytes .Mailbox.Quota) $pctExact}}</strong>
+                                <span class="text-muted">{{t "mailboxes.quota_messages_count" .Mailbox.QuotaMessages.Int64}}</span>
+                            </div>
+                            <progress class="quota-bar quota-bar-lg {{$cls}}" value="{{$pct}}" max="100">{{$pctExact}}%</progress>
+                        {{else}}
+                            <div class="quota-summary-row">
+                                <strong>{{t "mailboxes.quota_used_unlimited" (formatBytes .Mailbox.QuotaUsed.Int64)}}</strong>
+                                <span class="badge badge-muted">{{t "common.unlimited"}}</span>
+                                <span class="text-muted">{{t "mailboxes.quota_messages_count" .Mailbox.QuotaMessages.Int64}}</span>
+                            </div>
+                        {{end}}
+                        {{if .Mailbox.QuotaUpdatedAt.Valid}}
+                        <small class="text-muted">{{t "mailboxes.quota_updated_prefix"}}: {{formatDateTime .Mailbox.QuotaUpdatedAt}}</small>
+                        {{end}}
+                    </div>
+                </div>
+                {{end}}
+
+                {{if or .CanEditAdminFields .IsDomainAdmin .IsSiteAdmin}}
+                <div class="form-group">
+                    <label for="quota">{{t "mailboxes.quota_label"}}</label>
+                    <input type="number" id="quota" name="quota" value="{{toMB .Mailbox.Quota}}" min="0">
+                    <small>{{t "mailboxes.quota_hint"}}</small>
+                </div>
+
+                <div class="form-group-checkbox">
+                    <input type="checkbox" id="is_active" name="is_active" {{if .Mailbox.IsActive}}checked{{end}}>
+                    <label for="is_active">{{t "common.active"}}</label>
+                </div>
+                {{end}}
+
+                {{if or .CanEditRoles .IsSiteAdmin}}
+                <div class="form-group-checkbox">
+                    <input type="checkbox" id="is_domain_admin" name="is_domain_admin" {{if .Mailbox.IsDomainAdmin}}checked{{end}}>
+                    <label for="is_domain_admin">{{t "role.domain_admin"}}</label>
+                </div>
+
+                <div class="form-group-checkbox">
+                    <input type="checkbox" id="is_site_admin" name="is_site_admin" {{if .Mailbox.IsSiteAdmin}}checked{{end}}>
+                    <label for="is_site_admin">{{t "role.site_admin"}}</label>
+                </div>
+                {{end}}
+
+                <fieldset id="vacation-fieldset" class="form-fieldset vacation-fieldset {{if .Mailbox.VacationIsOn}}is-enabled{{end}}">
+                    <legend>{{t "mailboxes.vacation_legend"}}</legend>
+                    <div class="form-group-checkbox">
+                        <input type="checkbox" id="vacation_is_on" name="vacation_is_on" {{if .Mailbox.VacationIsOn}}checked{{end}}>
+                        <label for="vacation_is_on">{{t "mailboxes.vacation_on_label"}}</label>
+                    </div>
+
+                    <div id="vacation-details" class="vacation-details {{if not .Mailbox.VacationIsOn}}is-collapsed{{end}}">
+                        {{if .EnableVacationAssistant}}
+                        <div class="vacation-ai-box">
+                            <div class="vacation-ai-header">
+                                <strong>{{t "vacation_ai.title"}}</strong>
+                            </div>
+                            <div id="vacation-draft-error" class="alert alert-danger" role="alert" hidden data-default-error="{{t "vacation_ai.error_default"}}"></div>
+                            <div class="vacation-ai-controls">
+                                <div class="form-group">
+                                    <label for="vacation-draft-tone">{{t "vacation_ai.tone_label"}}</label>
+                                    <select id="vacation-draft-tone">
+                                        <option value="formal">{{t "vacation_ai.tone_formal"}}</option>
+                                        <option value="friendly">{{t "vacation_ai.tone_friendly"}}</option>
+                                        <option value="concise">{{t "vacation_ai.tone_concise"}}</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="vacation-draft-lang">{{t "vacation_ai.lang_label"}}</label>
+                                    <select id="vacation-draft-lang">
+                                        <option value="en" {{if eq .Lang "en"}}selected{{end}}>{{t "vacation_ai.lang_en"}}</option>
+                                        <option value="de" {{if eq .Lang "de"}}selected{{end}}>{{t "vacation_ai.lang_de"}}</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="vacation-draft-contact">{{t "vacation_ai.contact_label"}}</label>
+                                    <input type="text" id="vacation-draft-contact" placeholder="{{t "vacation_ai.contact_placeholder"}}">
+                                </div>
+                                <div class="vacation-ai-action">
+                                    <button type="button" id="vacation-draft-btn" class="btn btn-secondary"
+                                            data-label-idle="{{t "vacation_ai.draft_btn"}}"
+                                            data-label-busy="{{t "vacation_ai.drafting_btn"}}">{{t "vacation_ai.draft_btn"}}</button>
+                                </div>
+                            </div>
+                        </div>
+                        {{end}}
+
+                        <div class="form-group">
+                            <label for="vacation_subject">{{t "mailboxes.vacation_subject_label"}}</label>
+                            <input type="text" id="vacation_subject" name="vacation_subject" value="{{.Mailbox.VacationSubject}}" placeholder="{{t "mailboxes.vacation_subject_placeholder"}}">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="vacation_body">{{t "mailboxes.vacation_body_label"}}</label>
+                            <textarea id="vacation_body" name="vacation_body" rows="5" placeholder="{{t "mailboxes.vacation_body_placeholder"}}">{{.Mailbox.VacationBody}}</textarea>
+                        </div>
+
+                        <div class="form-row-dates">
+                            <div class="form-group">
+                                <label for="vacation_start_date">{{t "mailboxes.vacation_start_label"}}</label>
+                                <input type="date" id="vacation_start_date" name="vacation_start_date" value="{{formatDate .Mailbox.VacationStartDate}}">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="vacation_end_date">{{t "mailboxes.vacation_end_label"}}</label>
+                                <input type="date" id="vacation_end_date" name="vacation_end_date" value="{{formatDate .Mailbox.VacationEndDate}}" data-date-error="{{t "mailboxes.err_vacation_date_order"}}">
+                            </div>
+                        </div>
+                        <small class="text-muted">{{t "mailboxes.vacation_dates_hint"}}</small>
+                    </div>
+                </fieldset>
+                {{end}}
+
+                <div class="form-actions">
+                    {{if .Mailbox.ID}}
+                    <button type="submit" class="btn btn-primary">{{t "mailboxes.update_btn"}}</button>
+                    {{else}}
+                    <button type="submit" class="btn btn-primary">{{t "mailboxes.create_btn"}}</button>
+                    {{end}}
+                    <a href="/mailboxes" class="btn btn-secondary">{{t "common.cancel"}}</a>
+                </div>
+            </form>
+{{template "layout/footer" .}}

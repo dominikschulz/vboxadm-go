@@ -1,0 +1,55 @@
+{{template "layout/header" .}}
+            <div class="content-header">
+                <h2>{{t "tlspolicies.title"}}</h2>
+                {{if .Perms.CanCreateTLSPolicy}}
+                <a href="/tlspolicies/new" class="btn btn-primary">{{t "tlspolicies.create_btn"}}</a>
+                {{end}}
+            </div>
+
+            <form action="/tlspolicies" method="get" class="filter-bar">
+                <div class="filter-inputs">
+                    <input type="search" name="q" value="{{.SearchQuery}}" placeholder="{{t "tlspolicies.search_placeholder"}}" aria-label="{{t "tlspolicies.search_aria"}}">
+                    <button type="submit" class="btn btn-secondary">{{t "common.filter"}}</button>
+                    {{if .SearchQuery}}
+                    <a href="/tlspolicies" class="btn btn-outline">{{t "common.reset"}}</a>
+                    {{end}}
+                </div>
+            </form>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>{{t "tlspolicies.col_domain"}}</th>
+                        <th>{{t "tlspolicies.col_policy"}}</th>
+                        <th>{{t "tlspolicies.col_params"}}</th>
+                        <th>{{t "common.actions"}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Policies}}
+                    <tr>
+                        <td data-label="{{t "tlspolicies.col_domain"}}">{{.Domain}}</td>
+                        <td data-label="{{t "tlspolicies.col_policy"}}"><span class="badge badge-info">{{.Policy}}</span></td>
+                        <td data-label="{{t "tlspolicies.col_params"}}">{{if .Params}}<code>{{.Params}}</code>{{else}}<span class="text-muted">-</span>{{end}}</td>
+                        <td class="actions" data-label="{{t "common.actions"}}">
+                            {{if .CanEdit}}
+                            <a href="/tlspolicies/edit/{{.Domain}}" class="btn btn-secondary btn-sm">{{t "common.edit"}}</a>
+                            {{end}}
+                            {{if .CanDelete}}
+                            <form action="/tlspolicies/delete/{{.Domain}}" method="post" class="delete-form" data-confirm="{{t "tlspolicies.delete_confirm" .Domain}}">
+                                <button type="submit" class="btn btn-danger btn-sm">{{t "common.delete"}}</button>
+                            </form>
+                            {{end}}
+                            {{if and (not .CanEdit) (not .CanDelete)}}
+                            <span>-</span>
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="4" class="empty-state">{{t "tlspolicies.empty"}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+{{template "layout/footer" .}}

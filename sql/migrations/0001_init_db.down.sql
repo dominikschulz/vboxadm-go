@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS tlspolicies;
+DROP TABLE IF EXISTS totp_secrets;
+DROP TABLE IF EXISTS vacation_notify;
+DROP TABLE IF EXISTS vacation;
+DROP TABLE IF EXISTS log;
+DROP TABLE IF EXISTS domain_aliases;
+DROP TABLE IF EXISTS aliases;
+DROP TABLE IF EXISTS mailboxes;
+DROP TABLE IF EXISTS domains;

@@ -1,0 +1,37 @@
+user = postfix
+password = CHANGEME
+hosts = localhost
+dbname = vboxadm
+query = SELECT
+    CONCAT(m.local_part, '@', d.name) AS 'owns'
+    FROM domains AS d
+    LEFT JOIN mailboxes AS m
+    ON m.domain_id = d.id
+    WHERE d.name = '%d'
+    AND m.local_part = '%u'
+    AND d.is_active
+    AND m.is_active
+    AND m.deleted_at IS NULL
+    AND d.deleted_at IS NULL
+    UNION SELECT
+    a.goto
+    FROM aliases AS a
+    LEFT JOIN domains AS d
+    ON a.domain_id = d.id
+    WHERE
+        a.goto IN (
+                SELECT
+                CONCAT(m.local_part, '@', d.name)
+                FROM mailboxes AS m
+                LEFT JOIN domains AS d
+                ON m.domain_id = d.id
+                WHERE m.is_active
+                AND d.is_active
+                AND m.deleted_at IS NULL
+                AND d.deleted_at IS NULL
+        )
+    AND a.local_part = '%u'
+    AND d.name = '%d'
+    AND a.is_active = 1
+    AND d.is_active = 1
+    AND d.deleted_at IS NULL

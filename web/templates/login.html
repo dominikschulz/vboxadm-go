@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="{{if .Lang}}{{.Lang}}{{else}}en{{end}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} - vboxadm</title>
+    <script src="/static/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="auth-page">
+    <div class="login-container">
+        <div class="auth-header">
+            <h2>{{t "auth.login_heading"}}</h2>
+            <div class="auth-header-controls">
+                <form action="/lang" method="post" class="lang-form">
+                    <input type="hidden" name="return_to" value="{{.CurrentPath}}">
+                    <select name="lang" class="lang-select" data-autosubmit="true" aria-label="{{t "nav.language"}}" title="{{t "nav.language"}}">
+                        {{range .SupportedLangs}}
+                        <option value="{{.}}" {{if eq . $.Lang}}selected{{end}}>{{upper .}}</option>
+                        {{end}}
+                    </select>
+                </form>
+                <button type="button" id="theme-toggle" class="btn-theme" data-label-dark="{{t "nav.theme_dark"}}" data-label-light="{{t "nav.theme_light"}}" title="{{t "nav.theme_toggle_title"}}" aria-label="{{t "nav.theme_toggle_title"}}">{{t "nav.theme_dark"}}</button>
+            </div>
+        </div>
+
+        {{if .Success}}
+        <div class="alert alert-success alert-dismissible" role="status">
+            <span>{{.Success}}</span>
+            <button type="button" class="alert-close" data-dismiss="alert" aria-label="{{t "common.dismiss_notification"}}">&times;</button>
+        </div>
+        {{end}}
+
+        {{if .Error}}
+        <div class="alert alert-danger alert-dismissible" role="alert">
+            <span>{{.Error}}</span>
+            <button type="button" class="alert-close" data-dismiss="alert" aria-label="{{t "common.dismiss_error"}}">&times;</button>
+        </div>
+        {{end}}
+
+        {{if .EnablePasskeyLogin}}
+        <div id="webauthn-status" class="alert alert-danger" role="alert" hidden
+             data-msg-unsupported="{{t "webauthn.js_unsupported"}}"
+             data-msg-cancelled="{{t "webauthn.js_cancelled"}}"
+             data-msg-failed="{{t "webauthn.js_failed"}}"></div>
+        {{end}}
+
+        <form action="/login" method="post" class="form-layout">
+            {{if .ReturnTo}}
+            <input type="hidden" name="return_to" value="{{.ReturnTo}}">
+            {{end}}
+            <div class="form-group">
+                <label for="email">{{t "auth.email_label"}}</label>
+                <input type="email" id="email" name="email" required autofocus autocomplete="username webauthn">
+            </div>
+            <div class="form-group">
+                <label for="password">{{t "auth.password_label"}}</label>
+                <input type="password" id="password" name="password" required autocomplete="current-password">
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-block">{{t "auth.login_btn"}}</button>
+            </div>
+            {{if .EnablePasskeyLogin}}
+            <div class="passkey-divider"><span>{{t "auth.passkey_divider"}}</span></div>
+            <div class="form-actions">
+                <button type="button" id="passkey-login-btn" class="btn btn-outline btn-block">{{t "auth.passkey_login_btn"}}</button>
+            </div>
+            {{end}}
+        </form>
+    </div>
+    <script src="/static/js/script.js"></script>
+    {{if .EnablePasskeyLogin}}
+    <script src="/static/js/webauthn.js"></script>
+    {{end}}
+</body>
+</html>

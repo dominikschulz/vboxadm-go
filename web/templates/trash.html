@@ -1,0 +1,111 @@
+{{template "layout/header" .}}
+            <div class="content-header">
+                <h2>{{t "trash.heading"}}</h2>
+            </div>
+
+            <p class="form-hint">
+                {{t "trash.hint"}}
+            </p>
+
+            {{$canRestoreDomain := or .CanRestoreDomain (can "trash.restore_domain")}}
+            {{$canPurgeDomain := or .CanPurgeDomain (can "trash.purge_domain")}}
+            {{$canRestoreMailbox := or .CanRestoreMailbox (can "trash.restore_mailbox")}}
+            {{$canPurgeMailbox := or .CanPurgeMailbox (can "trash.purge_mailbox")}}
+
+            <h3>{{t "trash.domains_heading"}}</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>{{t "domains.col_name"}}</th>
+                        <th>{{t "trash.col_type"}}</th>
+                        <th>{{t "domains.col_mailboxes"}}</th>
+                        <th>{{t "trash.col_deleted_at"}}</th>
+                        <th>{{t "common.actions"}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .DeletedDomains}}
+                    <tr>
+                        <td data-label="{{t "domains.col_name"}}">{{.Name}}</td>
+                        <td data-label="{{t "trash.col_type"}}">
+                            {{if .IsRelayDomain}}
+                                <span class="badge badge-info">{{t "domains.relay_badge"}}</span>
+                            {{else}}
+                                <span>{{t "domains.hosted_label"}}</span>
+                            {{end}}
+                        </td>
+                        <td data-label="{{t "domains.col_mailboxes"}}">{{.MailboxCount}}</td>
+                        <td data-label="{{t "trash.col_deleted_at"}}">{{.DeletedAt.Format "2006-01-02 15:04:05"}}</td>
+                        <td class="actions" data-label="{{t "common.actions"}}">
+                            {{if $canRestoreDomain}}
+                            <form action="/trash/domains/restore/{{.ID}}" method="post" class="inline-form">
+                                <button type="submit" class="btn btn-secondary btn-sm">{{t "trash.restore_btn"}}</button>
+                            </form>
+                            {{end}}
+                            {{if $canPurgeDomain}}
+                            <form action="/trash/domains/purge/{{.ID}}" method="post" class="delete-form" data-confirm="{{t "trash.purge_domain_confirm" .Name}}">
+                                <button type="submit" class="btn btn-danger btn-sm">{{t "trash.purge_btn"}}</button>
+                            </form>
+                            {{end}}
+                            {{if and (not $canRestoreDomain) (not $canPurgeDomain)}}
+                            <span>-</span>
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="5" class="empty-state">{{t "trash.empty_domains"}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+
+            <h3>{{t "trash.mailboxes_heading"}}</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>{{t "trash.col_email"}}</th>
+                        <th>{{t "trash.col_display_name"}}</th>
+                        <th>{{t "trash.col_domain_status"}}</th>
+                        <th>{{t "trash.col_deleted_at"}}</th>
+                        <th>{{t "common.actions"}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .DeletedMailboxes}}
+                    {{$mbEmail := printf "%s@%s" .LocalPart .DomainName}}
+                    <tr>
+                        <td data-label="{{t "trash.col_email"}}">{{$mbEmail}}</td>
+                        <td data-label="{{t "trash.col_display_name"}}">{{if .Name}}{{.Name}}{{else}}-{{end}}</td>
+                        <td data-label="{{t "trash.col_domain_status"}}">
+                            {{if .DomainDeleted}}
+                                <span class="status-inactive">{{t "trash.domain_soft_deleted"}}</span>
+                            {{else}}
+                                <span class="status-active">{{t "common.active"}}</span>
+                            {{end}}
+                        </td>
+                        <td data-label="{{t "trash.col_deleted_at"}}">{{.DeletedAt.Format "2006-01-02 15:04:05"}}</td>
+                        <td class="actions" data-label="{{t "common.actions"}}">
+                            {{if and $canRestoreMailbox (not .DomainDeleted)}}
+                            <form action="/trash/mailboxes/restore/{{.ID}}" method="post" class="inline-form">
+                                <button type="submit" class="btn btn-secondary btn-sm">{{t "trash.restore_btn"}}</button>
+                            </form>
+                            {{end}}
+                            {{if $canPurgeMailbox}}
+                            <form action="/trash/mailboxes/purge/{{.ID}}" method="post" class="delete-form" data-confirm="{{t "trash.purge_mailbox_confirm" $mbEmail}}">
+                                <button type="submit" class="btn btn-danger btn-sm">{{t "trash.purge_btn"}}</button>
+                            </form>
+                            {{end}}
+                            {{if and (or (not $canRestoreMailbox) .DomainDeleted) (not $canPurgeMailbox)}}
+                            <span>-</span>
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="5" class="empty-state">{{t "trash.empty_mailboxes"}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+{{template "layout/footer" .}}

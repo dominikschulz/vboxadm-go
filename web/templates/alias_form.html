@@ -1,0 +1,45 @@
+{{template "layout/header" .}}
+
+            {{if .Alias.ID}}
+            <h2>{{t "aliases.edit_heading" .Alias.LocalPart .DomainName}}</h2>
+            <form action="/aliases/edit/{{.Alias.ID}}" method="post" class="form-layout">
+            {{else}}
+            <h2>{{t "aliases.create_heading"}}</h2>
+            <form action="/aliases/new" method="post" class="form-layout">
+            {{end}}
+
+                <div class="form-group">
+                    <label for="local_part">{{t "aliases.address_label"}}</label>
+                    <div class="input-group">
+                        <input type="text" id="local_part" name="local_part" value="{{.Alias.LocalPart}}" required>
+                        <span>@</span>
+                        <select id="domain_id" name="domain_id" required>
+                            <option value="">{{t "common.select_domain"}}</option>
+                            {{range .Domains}}
+                            <option value="{{.ID}}" {{if eq .ID $.Alias.DomainID}}selected{{end}}>{{.Name}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="goto">{{t "aliases.col_goto"}}</label>
+                    <input type="text" id="goto" name="goto" value="{{.Alias.Goto}}" required>
+                    <small>{{t "aliases.goto_hint"}}</small>
+                </div>
+
+                <div class="form-group-checkbox">
+                    <input type="checkbox" id="is_active" name="is_active" {{if .Alias.IsActive}}checked{{end}}>
+                    <label for="is_active">{{t "common.active"}}</label>
+                </div>
+
+                <div class="form-actions">
+                    {{if .Alias.ID}}
+                    <button type="submit" class="btn btn-primary">{{t "aliases.update_btn"}}</button>
+                    {{else}}
+                    <button type="submit" class="btn btn-primary">{{t "aliases.create_btn"}}</button>
+                    {{end}}
+                    <a href="/aliases" class="btn btn-secondary">{{t "common.cancel"}}</a>
+                </div>
+            </form>
+{{template "layout/footer" .}}

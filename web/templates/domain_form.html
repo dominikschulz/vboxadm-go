@@ -1,0 +1,43 @@
+{{template "layout/header" .}}
+            {{if .Domain.ID}}
+            <h2>{{t "domains.edit_heading" .Domain.Name}}</h2>
+            <form action="/domains/edit/{{.Domain.ID}}" method="post" class="form-layout">
+            {{else}}
+            <h2>{{t "domains.create_heading"}}</h2>
+            <form action="/domains/new" method="post" class="form-layout">
+            {{end}}
+
+                <div class="form-group">
+                    <label for="name">{{t "domains.col_name"}}</label>
+                    <input type="text" id="name" name="name" value="{{.Domain.Name}}" required>
+                    <small>{{t "domains.name_hint"}}</small>
+                </div>
+
+                <div class="form-group-checkbox">
+                    <input type="checkbox" id="is_active" name="is_active" {{if .Domain.IsActive}}checked{{end}}>
+                    <label for="is_active">{{t "common.active"}}</label>
+                </div>
+
+                <div class="form-group-checkbox">
+                    <input type="checkbox" id="is_relay_domain" name="is_relay_domain" {{if .Domain.IsRelayDomain}}checked{{end}}>
+                    <label for="is_relay_domain">{{t "domains.relay_label"}}</label>
+                </div>
+
+                {{if .IsSiteAdmin}}
+                <input type="hidden" name="require_2fa_present" value="1">
+                <div class="form-group-checkbox">
+                    <input type="checkbox" id="require_2fa" name="require_2fa" {{if .Domain.Require2FA}}checked{{end}}>
+                    <label for="require_2fa">{{t "domains.require_2fa_label"}}</label>
+                </div>
+                {{end}}
+
+                <div class="form-actions">
+                    {{if .Domain.ID}}
+                    <button type="submit" class="btn btn-primary">{{t "domains.update_btn"}}</button>
+                    {{else}}
+                    <button type="submit" class="btn btn-primary">{{t "domains.create_btn"}}</button>
+                    {{end}}
+                    <a href="/domains" class="btn btn-secondary">{{t "common.cancel"}}</a>
+                </div>
+            </form>
+{{template "layout/footer" .}}

@@ -1,0 +1,45 @@
+{{template "layout/header" .}}
+            {{if .IsEdit}}
+            <h2>{{t "tlspolicies.edit_heading" .Policy.Domain}}</h2>
+            <form action="/tlspolicies/edit/{{.Policy.Domain}}" method="post" class="form-layout">
+            {{else}}
+            <h2>{{t "tlspolicies.create_heading"}}</h2>
+            <form action="/tlspolicies/new" method="post" class="form-layout">
+            {{end}}
+
+                <div class="form-group">
+                    <label for="domain">{{t "tlspolicies.col_domain"}}</label>
+                    <input type="text" id="domain" name="domain" value="{{.Policy.Domain}}" {{if .IsEdit}}readonly{{end}} required>
+                    <small>{{t "tlspolicies.domain_hint"}}</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="policy">{{t "tlspolicies.col_policy"}}</label>
+                    <select id="policy" name="policy" required>
+                        <option value="none" {{if eq .Policy.Policy "none"}}selected{{end}}>None</option>
+                        <option value="may" {{if eq .Policy.Policy "may"}}selected{{end}}>May</option>
+                        <option value="encrypt" {{if eq .Policy.Policy "encrypt"}}selected{{end}}>Encrypt</option>
+                        <option value="dane" {{if eq .Policy.Policy "dane"}}selected{{end}}>DANE</option>
+                        <option value="dane-only" {{if eq .Policy.Policy "dane-only"}}selected{{end}}>DANE-Only</option>
+                        <option value="fingerprint" {{if eq .Policy.Policy "fingerprint"}}selected{{end}}>Fingerprint</option>
+                        <option value="verify" {{if eq .Policy.Policy "verify"}}selected{{end}}>Verify</option>
+                        <option value="secure" {{if eq .Policy.Policy "secure"}}selected{{end}}>Secure</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="params">{{t "tlspolicies.params_label"}}</label>
+                    <input type="text" id="params" name="params" value="{{.Policy.Params}}" placeholder="{{t "tlspolicies.params_placeholder"}}">
+                    <small>{{t "tlspolicies.params_hint"}}</small>
+                </div>
+
+                <div class="form-actions">
+                    {{if .IsEdit}}
+                    <button type="submit" class="btn btn-primary">{{t "tlspolicies.update_btn"}}</button>
+                    {{else}}
+                    <button type="submit" class="btn btn-primary">{{t "tlspolicies.create_btn"}}</button>
+                    {{end}}
+                    <a href="/tlspolicies" class="btn btn-secondary">{{t "common.cancel"}}</a>
+                </div>
+            </form>
+{{template "layout/footer" .}}

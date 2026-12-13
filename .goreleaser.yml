@@ -1,0 +1,146 @@
+# .goreleaser.yml
+project_name: vboxadm
+
+version: 2
+
+# This 'before' hook ensures your dependencies are tidy
+before:
+  hooks:
+    - go mod tidy
+
+# Define all binaries you want to build
+builds:
+  - id: vboxadm
+    main: ./cmd/vboxadm/
+    binary: vboxadm
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64] # Common server architectures
+
+  - id: vboxadm-cli
+    main: ./cmd/cli/
+    binary: vboxadm-cli
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64]
+
+  - id: vboxadm-vacation
+    main: ./cmd/vacation/
+    binary: vboxadm-vacation
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64]
+
+  - id: vboxadm-autodiscovery
+    main: ./cmd/autodiscovery/
+    binary: vboxadm-autodiscovery
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64]
+
+  - id: vboxadm-cleanup
+    main: ./cmd/cleanup/
+    binary: vboxadm-cleanup
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64]
+
+# nfpm configuration for .deb packages
+nfpms:
+  - id: vboxadm-deb
+    package_name: vboxadm
+    bindir: /usr/bin
+    vendor: "VBoxAdm Authors"
+    homepage: "https://github.com/dominikschulz/vboxadm-go"
+    maintainer: "Dominik Schulz <dominik.schulz@gauner.org>"
+    description: "Web admin for Postfix/Dovecot virtual mail server."
+    license: "MIT"
+    formats:
+      - deb
+
+    recommends:
+      - mariadb-client
+    suggests:
+      - mariadb-server
+      - dovecot-core
+      - dovecot-imapd
+      - postfix
+      - nginx
+
+    # Package contents: configs, docs, and systemd units
+    contents:
+      # 2. Config File
+      # We ship an example config but install it as the default.
+      # 'type: config' is CRITICAL. It tells dpkg not to
+      # overwrite a user's modified config on upgrade.
+      - src: config.example.yml # Assumes this file is in your repo root
+        dst: /etc/vboxadm/config.yml
+        type: config
+
+      # 3. Nginx Config
+      - src: docs/nginx/vboxadm.conf
+        dst: /etc/nginx/sites-available/vboxadm.conf
+        type: config
+        file_info:
+          mode: 0644
+
+      # 4. Example Dovecot & Postfix Queries
+      - src: docs/postfix/
+        dst: /usr/share/doc/vboxadm/examples/postfix
+        type: tree
+      - src: docs/dovecot/
+        dst: /usr/share/doc/vboxadm/examples/dovecot
+        type: tree
+
+      # 5. Systemd Service Files
+      - src: docs/systemd/vboxadm.service
+        dst: /lib/systemd/system/vboxadm.service
+        file_info:
+          mode: 0644
+      - src: docs/systemd/vboxadm-cleanup.service
+        dst: /lib/systemd/system/vboxadm-cleanup.service
+        file_info:
+          mode: 0644
+      - src: docs/systemd/vboxadm-cleanup.timer
+        dst: /lib/systemd/system/vboxadm-cleanup.timer
+        file_info:
+          mode: 0644
+      - src: docs/systemd/vboxadm-autodiscovery.service
+        dst: /lib/systemd/system/vboxadm-autodiscovery.service
+        file_info:
+          mode: 0644
+      
+      - src: sql/
+        dst: /usr/share/vboxadm/sql
+        type: tree
+
+      - src: web/
+        dst: /usr/share/vboxadm/web
+        type: tree
+
+    # Package scripts for installation and removal
+    scripts:
+      preinstall: docs/debian/preinstall.sh
+      postinstall: docs/debian/postinstall.sh
+      preremove: docs/debian/preremove.sh
+      postremove: docs/debian/postremove.sh
+
+# Standard goreleaser sections
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "README"
+
+archives:
+  - id: default

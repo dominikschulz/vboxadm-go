@@ -1,0 +1,206 @@
+##
+## Network settings
+##
+
+mynetworks = 127.0.0.0/8 [::ffff:127.0.0.0]/104 [::1]/128 192.168.0.0/16 10.0.0.0/8
+inet_interfaces = all
+inet_protocols = all
+myhostname = CHANGEMYHOSTNAME.EXAMPLE.COM
+
+# Change to 'no' after setup is confirmed.
+soft_bounce = yes
+
+
+##
+## Mail-Queue Settings
+##
+
+maximal_queue_lifetime = 6h
+bounce_queue_lifetime = 1h
+maximal_backoff_time = 15m
+minimal_backoff_time = 5m
+queue_run_delay = 5m
+
+
+##
+## TLS Settings
+###
+
+### Outgoing SMTP Connections
+
+smtp_tls_security_level = dane
+smtp_dns_support_level = dnssec
+smtp_tls_policy_maps = proxy:mysql:/etc/postfix/sql/tls-policy.cf
+smtp_tls_session_cache_database = btree:${data_directory}/smtp_scache
+smtp_tls_mandatory_protocols  = >=TLSv1.2
+smtp_tls_protocols            = >=TLSv1.2
+smtp_tls_ciphers = high
+smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt
+
+
+### Incoming SMTP Connections
+
+smtpd_tls_security_level = may
+smtpd_tls_auth_only = yes
+smtpd_tls_mandatory_protocols = >=TLSv1.2
+smtpd_tls_protocols = >=TLSv1.2
+smtpd_tls_mandatory_ciphers = medium
+
+tls_preempt_cipherlist = no
+tls_eecdh_auto_curves = X25519 prime256v1 secp384r1
+tls_ffdhe_auto_groups =
+tls_medium_cipherlist = ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384
+tls_preempt_cipherlist = yes
+
+smtpd_tls_session_cache_database = btree:${data_directory}/smtpd_scache
+
+smtpd_tls_cert_file=/etc/letsencrypt/certificates/HOSTNAME.crt
+smtpd_tls_key_file=/etc/letsencrypt/certificates/HOSTNAME.key
+
+# curl https://ssl-config.mozilla.org/ffdhe2048.txt > /path/to/dhparam
+smtpd_tls_dh1024_param_file = /path/to/dhparam
+
+##
+## LMTP delivery to Dovecot
+##
+
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+
+virtual_uid_maps = static:150
+virtual_gid_maps = static:150
+
+
+##
+## Spamfilter and DKIM signing via Rspamd
+##
+
+smtpd_milters = inet:localhost:11332
+non_smtpd_milters = inet:localhost:11332
+milter_protocol = 6
+milter_mail_macros =  i {mail_addr} {client_addr} {client_name} {auth_authen}
+milter_default_action = accept
+
+
+
+##
+## Server Restrictions for Clients, Recipients and Relay
+##
+
+### Accept mail from proper Clients
+smtpd_relay_restrictions =      reject_non_fqdn_recipient
+                                reject_unknown_recipient_domain
+                                permit_mynetworks
+                                reject_unauth_destination
+
+
+### Checks for local recipients
+smtpd_recipient_restrictions = check_recipient_access proxy:mysql:/etc/postfix/sql/recipient-access.cf
+
+
+### Checks for sending servers
+smtpd_client_restrictions =     permit_mynetworks
+                                check_client_access hash:/etc/postfix/without_ptr
+                                reject_unknown_client_hostname
+
+
+### Require proper HELO hostname
+smtpd_helo_required = yes
+smtpd_helo_restrictions =   permit_mynetworks
+                            reject_invalid_helo_hostname
+                            reject_non_fqdn_helo_hostname
+                            reject_unknown_helo_hostname
+
+# Block premature clients
+smtpd_data_restrictions = reject_unauth_pipelining
+
+
+##
+## Restrictions for MUAs
+##
+
+mua_relay_restrictions = reject_non_fqdn_recipient,reject_unknown_recipient_domain,permit_mynetworks,permit_sasl_authenticated,reject
+mua_sender_restrictions = permit_mynetworks,reject_non_fqdn_sender,reject_sender_login_mismatch,permit_sasl_authenticated,reject
+mua_client_restrictions = permit_mynetworks,permit_sasl_authenticated,reject
+
+
+##
+## Postscreen Filter
+##
+
+### Postscreen Whitelist / Blocklist
+postscreen_access_list =        permit_mynetworks
+                                cidr:/etc/postfix/postscreen_access
+postscreen_blacklist_action = drop
+
+
+# Drop premature connections
+postscreen_greet_action = drop
+
+
+### DNS blocklists
+postscreen_dnsbl_threshold = 2
+postscreen_dnsbl_sites =  ix.dnsbl.manitu.net*2
+postscreen_dnsbl_action = drop
+
+
+##
+## MySQL Queries
+##
+
+virtual_alias_maps =
+        proxy:mysql:/etc/postfix/sql/virtual_alias_maps_combined.cf
+        proxy:mysql:/etc/postfix/sql/virtual_alias_maps.cf,
+        proxy:mysql:/etc/postfix/sql/virtual_alias_domain_maps.cf,
+        proxy:mysql:/etc/postfix/sql/virtual_alias_domain_mailbox_maps.cf,
+        proxy:mysql:/etc/postfix/sql/virtual_vacation_alias_maps.cf
+virtual_mailbox_maps =
+	    proxy:mysql:/etc/postfix/sql/virtual_mailbox_maps.cf	
+virtual_mailbox_domains = 
+        proxy:mysql:/etc/postfix/sql/virtual_domain_maps.cf,
+        proxy:mysql:/etc/postfix/sql/virtual_domain_alias_maps.cf
+local_recipient_maps = $virtual_mailbox_maps
+
+
+##
+## Misc
+##
+
+### Check by Dovecot, here: 0 = unlimited
+mailbox_size_limit = 0
+
+### Maximum size of incoming mail (100MB)
+message_size_limit = 104857600
+
+### No system message for incoming mail
+biff = no
+
+### Require fully qualified address
+append_dot_mydomain = no
+
+### Address Tagging separator
+recipient_delimiter = +
+
+### Transport maps
+transport_maps = btree:/etc/postfix/transport
+
+### Proxy settings
+proxy_read_maps =
+     $local_recipient_maps
+     $mydestination
+     $virtual_alias_maps
+     $virtual_alias_domains
+     $virtual_mailbox_maps
+     $virtual_mailbox_domains
+     $relay_recipient_maps
+     $relay_domains
+     $canonical_maps
+     $sender_canonical_maps
+     $recipient_canonical_maps
+     $relocated_maps
+     $transport_maps
+     $mynetworks
+     $smtpd_sender_login_maps
+     proxy:mysql:/etc/postfix/sql/sender-login-maps.cf
+     proxy:mysql:/etc/postfix/sql/recipient-access.cf
+     proxy:mysql:/etc/postfix/sql/tls-policy.cf
+compatibility_level = 2

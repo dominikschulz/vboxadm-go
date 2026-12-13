@@ -1,0 +1,15 @@
+{{define "layout/footer"}}
+        </div>
+    </main>
+    <footer class="main-footer">
+        <div class="container">
+            <p>&copy; 2026 vboxadm-go</p>
+        </div>
+    </footer>
+    <script src="/static/js/script.js"></script>
+    {{if .WebAuthnEnabled}}
+    <script src="/static/js/webauthn.js"></script>
+    {{end}}
+</body>
+</html>
+{{end}}

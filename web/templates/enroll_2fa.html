@@ -1,0 +1,406 @@
+{{template "layout/header" .}}
+<div class="content-header">
+    <h2>{{t "security.heading"}}</h2>
+    {{if .StepUpActive}}
+    <span class="badge badge-success">{{t "security.step_up_active_badge"}}</span>
+    {{end}}
+</div>
+
+{{if .Requires2FASetup}}
+<div class="alert alert-danger" role="alert">
+    <strong>{{t "security.mandatory_2fa_banner_title"}}</strong>
+    <span>{{t "security.mandatory_2fa_banner_body"}}</span>
+</div>
+{{end}}
+
+{{if and (not .StepUpActive) (not .Requires2FASetup)}}
+<section class="form-layout security-card step-up-card" id="step-up-section">
+    <h3>{{t "security.step_up_heading"}}</h3>
+    <p class="text-muted">{{t "security.step_up_hint"}}</p>
+    <form action="/security/step-up" method="post" class="stack-form">
+        <input type="hidden" name="return_to" value="/security">
+        <div class="form-row-inline">
+            <div class="form-group">
+                <label for="stepup_password">{{t "security.current_password_label"}}</label>
+                <input type="password" id="stepup_password" name="current_password" required autocomplete="current-password" placeholder="{{t "security.current_password_placeholder"}}">
+            </div>
+            {{if .IsEnrolled}}
+            <div class="form-group">
+                <label for="stepup_totp">{{t "security.verification_code_label"}}</label>
+                <input type="text" id="stepup_totp" name="totp_code" required pattern="\d{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+            </div>
+            {{end}}
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">{{t "security.step_up_btn"}}</button>
+            {{if and .WebAuthnEnabled .HasWebAuthn}}
+            <button type="button" id="webauthn-stepup-btn" class="btn btn-outline">{{t "security.step_up_webauthn_btn"}}</button>
+            {{end}}
+        </div>
+    </form>
+</section>
+{{end}}
+
+{{if .NewAppPasswordToken}}
+<section class="form-layout security-card secret-reveal-box" role="status">
+    <h3>{{t "app_passwords.created_heading" .NewAppPasswordName}}</h3>
+    <p class="text-muted">{{t "app_passwords.copy_once_warning"}}</p>
+    <div class="secret-reveal-row">
+        <code id="new-app-password-token" class="secret-token-code">{{.NewAppPasswordToken}}</code>
+        <button type="button" class="btn btn-primary btn-sm" data-copy-target="new-app-password-token" data-label-copy="{{t "common.copy"}}" data-label-copied="{{t "common.copied"}}">{{t "common.copy"}}</button>
+    </div>
+</section>
+{{end}}
+
+{{if .NewRecoveryCodes}}
+<section class="form-layout security-card secret-reveal-box" role="status">
+    <h3>{{t "security.recovery_created_heading"}}</h3>
+    <p class="text-muted">{{t "security.recovery_copy_once_warning"}}</p>
+    <pre id="new-recovery-codes" class="recovery-codes-grid">{{range .NewRecoveryCodes}}{{.}}
+{{end}}</pre>
+    <div class="form-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-copy-target="new-recovery-codes" data-label-copy="{{t "common.copy"}}" data-label-copied="{{t "common.copied"}}">{{t "common.copy"}}</button>
+    </div>
+</section>
+{{end}}
+
+{{/* Section 1: Password Change */}}
+{{if not .Requires2FASetup}}
+<section class="form-layout security-card" id="password-section">
+    <h3>{{t "security.section_password_title"}}</h3>
+    <p class="text-muted">{{t "security.section_password_hint" .PasswordPolicyMinLength}}</p>
+    <form action="/security/password" method="post" class="stack-form">
+        <div class="form-group">
+            <label for="new_password">{{t "security.new_password_label"}}</label>
+            <input type="password" id="new_password" name="new_password" required minlength="{{.PasswordPolicyMinLength}}" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+            <label for="confirm_password">{{t "security.confirm_password_label"}}</label>
+            <input type="password" id="confirm_password" name="confirm_password" required minlength="{{.PasswordPolicyMinLength}}" autocomplete="new-password">
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" {{if not .StepUpActive}}disabled title="{{t "security.step_up_unlock_tooltip"}}"{{end}}>{{t "security.change_password_btn"}}</button>
+        </div>
+    </form>
+</section>
+{{end}}
+
+{{/* Section 2: Two-Factor Authentication (TOTP + WebAuthn + Recovery Codes) */}}
+{{if .TOTPDisabled}}
+<section class="form-layout security-card">
+    <h3>{{t "security.section_totp_title"}}</h3>
+    <p>{{t "security.totp_disabled_notice"}}</p>
+</section>
+{{else}}
+<section class="form-layout security-card" id="totp-section">
+    <div class="security-status-row">
+        <div>
+            <h3>{{t "security.section_totp_title"}}</h3>
+            <strong>{{t "security.current_status"}}</strong>
+            {{if .IsEnrolled}}
+                <span class="badge badge-success">{{t "common.enabled"}}</span>
+                {{if .UpdatedAt}}<small class="text-muted"> ({{t "security.updated_prefix"}} {{.UpdatedAt}})</small>{{end}}
+            {{else}}
+                <span class="badge badge-muted">{{t "common.disabled"}}</span>
+            {{end}}
+            {{if .Mandatory2FA}}
+                <span class="badge badge-info">{{t "security.mandatory_badge"}}</span>
+            {{end}}
+        </div>
+    </div>
+
+    {{if .ShowSetup}}
+        <fieldset class="form-fieldset">
+            <legend>{{if .IsRegenerating}}{{t "security.regenerate_legend"}}{{else}}{{t "security.setup_legend"}}{{end}}</legend>
+            <p>{{t "security.qr_instructions"}}</p>
+
+            <div class="qr-container">
+                <img src="{{.QRCode}}" alt="{{t "security.qr_alt"}}" width="220" height="220" class="qr-image">
+                <p class="manual-secret">{{t "security.manual_key"}} <code>{{.Secret}}</code></p>
+            </div>
+
+            <form action="/2fa/enroll" method="post" class="totp-verify-form">
+                <input type="hidden" name="action" value="verify">
+                <div class="form-group">
+                    <label for="totp_code">{{t "security.verification_code_label"}}</label>
+                    <input type="text" id="totp_code" name="totp_code" required pattern="\d{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" autofocus>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{if .IsRegenerating}}{{t "security.verify_replace_btn"}}{{else}}{{t "security.enable_2fa_btn"}}{{end}}</button>
+                </div>
+            </form>
+
+            {{if .IsRegenerating}}
+            <form action="/2fa/enroll" method="post" class="inline-form">
+                <input type="hidden" name="action" value="cancel_regenerate">
+                <button type="submit" class="btn btn-secondary">{{t "common.cancel"}}</button>
+            </form>
+            {{end}}
+        </fieldset>
+    {{else}}
+        <fieldset class="form-fieldset">
+            <legend>{{t "security.regenerate_card_legend"}}</legend>
+            <p class="text-muted">{{t "security.regenerate_hint"}}</p>
+            <form action="/2fa/enroll" method="post">
+                <input type="hidden" name="action" value="regenerate">
+                <button type="submit" class="btn btn-secondary" {{if not .StepUpActive}}disabled title="{{t "security.step_up_unlock_tooltip"}}"{{end}}>{{t "security.regenerate_btn"}}</button>
+            </form>
+        </fieldset>
+
+        <fieldset class="form-fieldset fieldset-danger">
+            <legend>{{t "security.disable_legend"}}</legend>
+            <p class="text-muted">{{t "security.disable_hint"}}</p>
+            <form action="/2fa/enroll" method="post" class="stack-form" data-confirm="{{t "security.disable_confirm"}}">
+                <input type="hidden" name="action" value="disable">
+                {{if not .StepUpActive}}
+                <div class="form-group">
+                    <label for="current_password">{{t "security.current_password_label"}}</label>
+                    <input type="password" id="current_password" name="current_password" required autocomplete="current-password" placeholder="{{t "security.current_password_placeholder"}}">
+                </div>
+                <div class="form-group">
+                    <label for="disable_totp_code">{{t "security.verification_code_label"}}</label>
+                    <input type="text" id="disable_totp_code" name="totp_code" required pattern="\d{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+                </div>
+                {{end}}
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-danger">{{t "security.disable_btn"}}</button>
+                </div>
+            </form>
+        </fieldset>
+    {{end}}
+</section>
+{{end}}
+
+{{if .WebAuthnEnabled}}
+<section class="form-layout security-card webauthn-card" id="webauthn-section">
+    <div class="security-status-row">
+        <div>
+            <h3>{{t "webauthn.section_title"}}</h3>
+            <p class="text-muted">{{t "webauthn.section_hint"}}</p>
+        </div>
+    </div>
+
+    <div id="webauthn-status" class="alert alert-danger" role="alert" hidden
+         data-msg-unsupported="{{t "webauthn.js_unsupported"}}"
+         data-msg-cancelled="{{t "webauthn.js_cancelled"}}"
+         data-msg-failed="{{t "webauthn.js_failed"}}"></div>
+
+    {{if .WebAuthnCredentials}}
+    <table>
+        <thead>
+            <tr>
+                <th>{{t "webauthn.col_name"}}</th>
+                <th>{{t "webauthn.col_type"}}</th>
+                <th>{{t "webauthn.col_created"}}</th>
+                <th>{{t "webauthn.col_last_used"}}</th>
+                <th>{{t "common.actions"}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .WebAuthnCredentials}}
+            <tr>
+                <td data-label="{{t "webauthn.col_name"}}">{{.Name}}</td>
+                <td data-label="{{t "webauthn.col_type"}}">
+                    {{if .BackupEligible}}
+                        <span class="badge badge-info">{{t "webauthn.type_passkey"}}</span>
+                    {{else}}
+                        <span class="badge badge-muted">{{t "webauthn.type_hardware"}}</span>
+                    {{end}}
+                </td>
+                <td data-label="{{t "webauthn.col_created"}}">{{.CreatedAt}}</td>
+                <td data-label="{{t "webauthn.col_last_used"}}">{{if .LastUsedAt}}{{.LastUsedAt}}{{else}}<span class="text-muted">{{t "webauthn.never_used"}}</span>{{end}}</td>
+                <td class="actions" data-label="{{t "common.actions"}}">
+                    <form action="/webauthn/credentials/delete/{{.ID}}" method="post" class="delete-form" data-confirm="{{t "webauthn.delete_confirm" .Name}}">
+                        <button type="submit" class="btn btn-danger btn-sm" {{if not $.StepUpActive}}disabled title="{{t "security.step_up_unlock_tooltip"}}"{{end}}>{{t "webauthn.remove_btn"}}</button>
+                    </form>
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    {{else}}
+    <p class="text-muted">{{t "webauthn.empty"}}</p>
+    {{end}}
+
+    <fieldset class="form-fieldset">
+        <legend>{{t "webauthn.register_legend"}}</legend>
+        <div class="stack-form">
+            <div class="form-group">
+                <label for="webauthn-key-name">{{t "webauthn.key_name_label"}}</label>
+                <input type="text" id="webauthn-key-name" maxlength="120" placeholder="{{t "webauthn.key_name_placeholder"}}">
+            </div>
+            <div class="form-actions">
+                <button type="button" id="webauthn-register-btn" class="btn btn-primary" {{if and (not .StepUpActive) (not .Requires2FASetup)}}disabled title="{{t "security.step_up_unlock_tooltip"}}"{{end}}>{{t "webauthn.register_btn"}}</button>
+            </div>
+        </div>
+    </fieldset>
+</section>
+{{end}}
+
+{{/* Recovery Codes Subsection */}}
+{{if and (not .Requires2FASetup) (or .IsEnrolled .HasWebAuthn)}}
+<section class="form-layout security-card" id="recovery-codes-section">
+    <h3>{{t "security.recovery_section_title"}}</h3>
+    <p class="text-muted">{{t "security.recovery_section_hint"}}</p>
+    <p>
+        <strong>{{t "security.recovery_remaining_label"}}</strong>
+        <span class="badge {{if and .UnusedRecoveryCodesCount (gt .UnusedRecoveryCodesCount 2)}}badge-success{{else}}badge-warning{{end}}">{{if .UnusedRecoveryCodesCount}}{{.UnusedRecoveryCodesCount}}{{else}}0{{end}}</span>
+    </p>
+    <form action="/security/recovery-codes/generate" method="post" data-confirm="{{t "security.recovery_generate_confirm"}}">
+        <button type="submit" class="btn btn-secondary" {{if not .StepUpActive}}disabled title="{{t "security.step_up_unlock_tooltip"}}"{{end}}>{{t "security.recovery_generate_btn"}}</button>
+    </form>
+</section>
+{{end}}
+
+{{/* Section 3: Application Passwords */}}
+{{if not .Requires2FASetup}}
+<section class="form-layout security-card" id="app-passwords-section">
+    <h3>{{t "app_passwords.section_title"}}</h3>
+    <p class="text-muted">{{t "app_passwords.section_hint"}}</p>
+
+    {{if .AppPasswords}}
+    <table>
+        <thead>
+            <tr>
+                <th>{{t "app_passwords.col_name"}}</th>
+                <th>{{t "app_passwords.col_prefix"}}</th>
+                <th>{{t "app_passwords.col_scopes"}}</th>
+                <th>{{t "app_passwords.col_cidrs"}}</th>
+                <th>{{t "app_passwords.col_expires"}}</th>
+                <th>{{t "app_passwords.col_last_used"}}</th>
+                <th>{{t "common.actions"}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .AppPasswords}}
+            <tr>
+                <td data-label="{{t "app_passwords.col_name"}}">{{.Name}}</td>
+                <td data-label="{{t "app_passwords.col_prefix"}}"><code>{{.Prefix}}…</code></td>
+                <td data-label="{{t "app_passwords.col_scopes"}}"><span class="badge badge-info">{{.Scopes}}</span></td>
+                <td data-label="{{t "app_passwords.col_cidrs"}}">{{if .AllowedCIDRs}}<code>{{.AllowedCIDRs}}</code>{{else}}<span class="text-muted">{{t "app_passwords.any_ip"}}</span>{{end}}</td>
+                <td data-label="{{t "app_passwords.col_expires"}}">{{if .ExpiresAt}}{{.ExpiresAt}}{{else}}<span class="text-muted">{{t "app_passwords.never_expires"}}</span>{{end}}</td>
+                <td data-label="{{t "app_passwords.col_last_used"}}">{{if .LastUsedAt}}{{.LastUsedAt}}{{if .LastUsedIP}} <small class="text-muted">({{.LastUsedIP}})</small>{{end}}{{else}}<span class="text-muted">{{t "webauthn.never_used"}}</span>{{end}}</td>
+                <td class="actions" data-label="{{t "common.actions"}}">
+                    <form action="/security/app-passwords/revoke/{{.ID}}" method="post" class="delete-form" data-confirm="{{t "app_passwords.revoke_confirm" .Name}}">
+                        <button type="submit" class="btn btn-danger btn-sm" {{if not $.StepUpActive}}disabled title="{{t "security.step_up_unlock_tooltip"}}"{{end}}>{{t "app_passwords.revoke_btn"}}</button>
+                    </form>
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    {{else}}
+    <p class="text-muted">{{t "app_passwords.empty"}}</p>
+    {{end}}
+
+    <fieldset class="form-fieldset">
+        <legend>{{t "app_passwords.create_legend"}}</legend>
+        <form action="/security/app-passwords/new" method="post" class="stack-form">
+            <div class="form-group">
+                <label for="app_pw_name">{{t "app_passwords.name_label"}}</label>
+                <input type="text" id="app_pw_name" name="name" required maxlength="120" placeholder="{{t "app_passwords.name_placeholder"}}">
+            </div>
+            <div class="form-group">
+                <label>{{t "app_passwords.scopes_label"}}</label>
+                <div class="scope-checkboxes">
+                    <label><input type="checkbox" name="scopes" value="imap" checked> IMAP</label>
+                    <label><input type="checkbox" name="scopes" value="smtp" checked> SMTP</label>
+                    <label><input type="checkbox" name="scopes" value="pop3"> POP3</label>
+                </div>
+            </div>
+            <div class="form-row-inline">
+                <div class="form-group">
+                    <label for="app_pw_expires">{{t "app_passwords.expires_label"}}</label>
+                    <input type="date" id="app_pw_expires" name="expires_at">
+                </div>
+                <div class="form-group">
+                    <label for="app_pw_cidrs">{{t "app_passwords.cidrs_label"}}</label>
+                    <input type="text" id="app_pw_cidrs" name="allowed_cidrs" placeholder="192.0.2.0/24, 2001:db8::/32">
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" {{if not .StepUpActive}}disabled title="{{t "security.step_up_unlock_tooltip"}}"{{end}}>{{t "app_passwords.create_btn"}}</button>
+            </div>
+        </form>
+    </fieldset>
+</section>
+
+{{/* Section 4: Active Sessions */}}
+<section class="form-layout security-card" id="sessions-section">
+    <div class="security-status-row">
+        <div>
+            <h3>{{t "security.sessions_title"}}</h3>
+            <p class="text-muted">{{t "security.sessions_hint"}}</p>
+        </div>
+        {{if and .ActiveSessions (gt (len .ActiveSessions) 1)}}
+        <form action="/security/sessions/revoke-others" method="post" data-confirm="{{t "security.sessions_revoke_others_confirm"}}">
+            <button type="submit" class="btn btn-secondary btn-sm">{{t "security.sessions_revoke_others_btn"}}</button>
+        </form>
+        {{end}}
+    </div>
+
+    {{if .ActiveSessions}}
+    <table>
+        <thead>
+            <tr>
+                <th>{{t "security.sessions_col_client"}}</th>
+                <th>{{t "security.sessions_col_ip"}}</th>
+                <th>{{t "security.sessions_col_created"}}</th>
+                <th>{{t "security.sessions_col_last_seen"}}</th>
+                <th>{{t "common.actions"}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .ActiveSessions}}
+            <tr>
+                <td data-label="{{t "security.sessions_col_client"}}">
+                    <span title="{{.UserAgent}}">{{.ClientLabel}}</span>
+                    {{if .IsCurrent}}<span class="badge badge-success">{{t "security.sessions_current_badge"}}</span>{{end}}
+                    {{if .AuthMethods}}<small class="text-muted">({{.AuthMethods}})</small>{{end}}
+                </td>
+                <td data-label="{{t "security.sessions_col_ip"}}"><code>{{if .IPAddress}}{{.IPAddress}}{{else}}-{{end}}</code></td>
+                <td data-label="{{t "security.sessions_col_created"}}">{{.CreatedAt}}</td>
+                <td data-label="{{t "security.sessions_col_last_seen"}}">{{.LastSeenAt}}</td>
+                <td class="actions" data-label="{{t "common.actions"}}">
+                    <form action="/security/sessions/revoke/{{.IDHash}}" method="post" class="delete-form" data-confirm="{{t "security.sessions_revoke_confirm"}}">
+                        <button type="submit" class="btn btn-danger btn-sm">{{t "security.sessions_revoke_btn"}}</button>
+                    </form>
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    {{else}}
+    <p class="text-muted">{{t "security.sessions_empty"}}</p>
+    {{end}}
+</section>
+
+{{/* Section 5: Recent Security Activity */}}
+<section class="form-layout security-card" id="activity-section">
+    <h3>{{t "security.activity_title"}}</h3>
+    <p class="text-muted">{{t "security.activity_hint"}}</p>
+    {{if .RecentActivity}}
+    <table>
+        <thead>
+            <tr>
+                <th>{{t "security.activity_col_time"}}</th>
+                <th>{{t "security.activity_col_action"}}</th>
+                <th>{{t "security.activity_col_target"}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .RecentActivity}}
+            <tr>
+                <td data-label="{{t "security.activity_col_time"}}">{{.CreatedAt}}</td>
+                <td data-label="{{t "security.activity_col_action"}}"><code>{{.Action}}</code></td>
+                <td data-label="{{t "security.activity_col_target"}}">{{.TargetType}} #{{.TargetID}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    {{else}}
+    <p class="text-muted">{{t "security.activity_empty"}}</p>
+    {{end}}
+</section>
+{{end}}
+{{template "layout/footer" .}}

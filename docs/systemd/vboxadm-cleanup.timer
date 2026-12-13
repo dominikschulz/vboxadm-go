@@ -1,0 +1,9 @@
+[Unit]
+Description=Clean up orphaned VBoxAdm mailboxes
+
+[Timer]
+Unit=vboxadm-cleanup.service
+OnCalendar=Weekly
+
+[Install]
+WantedBy=timers.target

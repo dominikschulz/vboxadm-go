@@ -1,0 +1,73 @@
+{{template "layout/header" .}}
+
+<div class="content-header">
+    <h2>{{t "changelog.title"}}</h2>
+</div>
+
+<form action="/changelog" method="get" class="filter-bar">
+    <div class="filter-inputs">
+        <input type="search" name="q" value="{{.SearchQuery}}" placeholder="{{t "changelog.search_placeholder"}}" aria-label="{{t "changelog.search_aria"}}">
+        {{if .FilterDomains}}
+        <select name="domain" data-autosubmit="true" aria-label="{{t "changelog.filter_aria"}}">
+            <option value="">{{t "changelog.all_actor_domains"}}</option>
+            {{range .FilterDomains}}
+            <option value="{{.Name}}" {{if eq .Name $.DomainFilter}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+        </select>
+        {{end}}
+        {{if .Pagination}}
+        <input type="hidden" name="per_page" value="{{.Pagination.PerPage}}">
+        {{end}}
+        <button type="submit" class="btn btn-secondary">{{t "common.filter"}}</button>
+        {{if or .SearchQuery .DomainFilter}}
+        <a href="/changelog" class="btn btn-outline">{{t "common.reset"}}</a>
+        {{end}}
+    </div>
+</form>
+
+{{if .DomainFilter}}
+<div class="filter-pills">
+    <span class="filter-pill">
+        {{t "common.filtered_by_domain"}} <strong>{{.DomainFilter}}</strong>
+        <a href="{{.ClearDomainURL}}" class="filter-pill-clear">{{t "common.clear_bracket"}}</a>
+    </span>
+</div>
+{{end}}
+
+<table>
+    <thead>
+        <tr>
+            <th>{{t "changelog.col_timestamp"}}</th>
+            <th>{{t "changelog.col_user"}}</th>
+            <th>{{t "changelog.col_action"}}</th>
+            <th>{{t "changelog.col_target"}}</th>
+            <th>{{t "changelog.col_diff"}}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Logs}}
+        <tr>
+            <td data-label="{{t "changelog.col_timestamp"}}"><time datetime="{{.CreatedAt}}">{{.CreatedAt}}</time></td>
+            <td data-label="{{t "changelog.col_user"}}">{{.ActorEmail}}</td>
+            <td data-label="{{t "changelog.col_action"}}"><code>{{.Action}}</code></td>
+            <td data-label="{{t "changelog.col_target"}}">{{.TargetType}} #{{.TargetID}}</td>
+            <td data-label="Diff">
+                {{if .Diff}}
+                <pre class="diff-block"><code>{{range diffLines .Diff}}<span class="diff-line {{.Class}}">{{.Text}}</span>
+{{end}}</code></pre>
+                {{else}}
+                <span class="text-muted">-</span>
+                {{end}}
+            </td>
+        </tr>
+        {{else}}
+        <tr>
+            <td colspan="5" class="empty-state">{{t "changelog.empty"}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+
+{{template "partial/pagination" .}}
+
+{{template "layout/footer" .}}

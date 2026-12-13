@@ -1,0 +1,48 @@
+{{define "partial/pagination"}}
+{{if .Pagination}}
+<div class="pagination-bar" aria-label="{{t "pagination.aria"}}">
+    <div class="pagination-summary">
+        {{if gt .Pagination.TotalCount 0}}
+            {{t "pagination.showing_prefix"}} <strong>{{.Pagination.StartItem}}–{{.Pagination.EndItem}}</strong> {{t "pagination.showing_of"}} <strong>{{.Pagination.TotalCount}}</strong>
+        {{else}}
+            {{t "pagination.zero_results"}}
+        {{end}}
+    </div>
+
+    {{if gt .Pagination.TotalPages 1}}
+    <nav class="pagination-links" aria-label="{{t "pagination.page_nav_aria"}}">
+        {{if .Pagination.HasPrev}}
+            <a href="{{.Pagination.PrevURL}}" class="page-link">&laquo; {{t "pagination.prev"}}</a>
+        {{else}}
+            <span class="page-link is-disabled" aria-disabled="true">&laquo; {{t "pagination.prev"}}</span>
+        {{end}}
+
+        {{range .Pagination.Pages}}
+            {{if .Current}}
+                <span class="page-link is-active" aria-current="page">{{.Number}}</span>
+            {{else}}
+                <a href="{{.URL}}" class="page-link">{{.Number}}</a>
+            {{end}}
+        {{end}}
+
+        {{if .Pagination.HasNext}}
+            <a href="{{.Pagination.NextURL}}" class="page-link">{{t "pagination.next"}} &raquo;</a>
+        {{else}}
+            <span class="page-link is-disabled" aria-disabled="true">{{t "pagination.next"}} &raquo;</span>
+        {{end}}
+    </nav>
+    {{end}}
+
+    <div class="page-size-group" aria-label="{{t "pagination.items_per_page_aria"}}">
+        <span class="page-size-label">{{t "pagination.per_page"}}</span>
+        {{range .Pagination.PageSizes}}
+            {{if .Selected}}
+                <span class="page-size-option is-active" aria-current="true">{{.Size}}</span>
+            {{else}}
+                <a href="{{.URL}}" class="page-size-option">{{.Size}}</a>
+            {{end}}
+        {{end}}
+    </div>
+</div>
+{{end}}
+{{end}}

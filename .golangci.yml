@@ -1,0 +1,211 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+linters:
+  default: none
+  enable:
+    # Default / core correctness
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+
+    # Error handling & resource safety
+    - bodyclose
+    - errchkjson
+    - errname
+    - errorlint
+    - nilerr
+    - nilnesserr
+    - nilnil
+    - rowserrcheck
+    - sqlclosecheck
+
+    # Security & safety
+    - asciicheck
+    - bidichk
+    - containedctx
+    - contextcheck
+    - durationcheck
+    - fatcontext
+    - forcetypeassert
+    - gosec
+    - makezero
+    - noctx
+    - nosprintfhostport
+    - reassign
+    - unqueryvet
+
+    # Code quality, style & modernization
+    - asasalint
+    - canonicalheader
+    - copyloopvar
+    - dogsled
+    - dupword
+    - exhaustive
+    - exptostd
+    - gocheckcompilerdirectives
+    - gocognit
+    - gocritic
+    - gocyclo
+    - gomoddirectives
+    - goprintffuncname
+    - intrange
+    - mirror
+    - misspell
+    - modernize
+    - musttag
+    - nakedret
+    - nolintlint
+    - perfsprint
+    - prealloc
+    - predeclared
+    - promlinter
+    - recvcheck
+    - revive
+    - testifylint
+    - thelper
+    - tparallel
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - whitespace
+
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: false
+
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+        - shadow
+
+    staticcheck:
+      checks:
+        - all
+        - -ST1000 # Do not require package comments on every internal package.
+        - -ST1003 # Preserve existing field names like PwTs used across SQL scans.
+
+    gosec:
+      excludes:
+        # G104 duplicates errcheck, which provides finer-grained exclusions.
+        - G104
+        # G124 flags http.Cookie structs whose Secure flag comes from config (CookieSecure).
+        - G124
+
+    gocognit:
+      min-complexity: 40
+
+    gocyclo:
+      min-complexity: 30
+
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - style
+        - performance
+      disabled-checks:
+        - hugeParam
+        - rangeValCopy
+        - unnamedResult
+        - paramTypeCombine
+        - httpNoBody
+        - commentedOutCode
+        - sprintfQuotedString
+
+    exhaustive:
+      default-signifies-exhaustive: true
+
+    nakedret:
+      max-func-lines: 10
+
+    nolintlint:
+      allow-unused: false
+      require-explanation: true
+      require-specific: true
+
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: empty-block
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
+        - name: unreachable-code
+        - name: unused-parameter
+        - name: var-declaration
+        - name: var-naming
+
+    usetesting:
+      os-temp-dir: true
+
+  exclusions:
+    generated: lax
+    presets:
+      - common-false-positives
+      - std-error-handling
+    rules:
+      # Test files intentionally use weak random data, hardcoded test fixtures,
+      # higher complexity in end-to-end tests, and httptest.NewRequest without contexts.
+      - path: _test\.go$
+        linters:
+          - gocognit
+          - gocyclo
+          - gosec
+          - noctx
+          - unparam
+          - musttag
+          - revive
+          - errchkjson
+
+      # Parameterized dynamic WHERE-clause assembly in store and EXPLAIN in query-tester.
+      - path: ^(internal/store/|cmd/query-tester/)
+        linters:
+          - gosec
+        text: "G202:"
+
+      # CLI commands and config/key loaders read operator-supplied file paths.
+      - path: ^(cmd/|internal/config/|internal/oidc/)
+        linters:
+          - gosec
+        text: "G304:"
+
+      # OIDC and landing-URL redirects validate targets prior to http.Redirect.
+      - path: ^(cmd/vboxadm/|internal/http/handler/oidc\.go)
+        linters:
+          - gosec
+        text: "G710:"
+
+      # Preserve existing exported Prometheus gauge names for backward compatibility.
+      - path: ^internal/database/metrics\.go$
+        linters:
+          - promlinter

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="{{if .Lang}}{{.Lang}}{{else}}en{{end}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} - vboxadm</title>
+    <script src="/static/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="auth-page">
+    <div class="login-container">
+        <div class="auth-header">
+            <h2>{{t "auth.2fa_title"}}</h2>
+            <div class="auth-header-controls">
+                <form action="/lang" method="post" class="lang-form">
+                    <input type="hidden" name="return_to" value="{{.CurrentPath}}">
+                    <select name="lang" class="lang-select" data-autosubmit="true" aria-label="{{t "nav.language"}}" title="{{t "nav.language"}}">
+                        {{range .SupportedLangs}}
+                        <option value="{{.}}" {{if eq . $.Lang}}selected{{end}}>{{upper .}}</option>
+                        {{end}}
+                    </select>
+                </form>
+                <button type="button" id="theme-toggle" class="btn-theme" data-label-dark="{{t "nav.theme_dark"}}" data-label-light="{{t "nav.theme_light"}}" title="{{t "nav.theme_toggle_title"}}" aria-label="{{t "nav.theme_toggle_title"}}">{{t "nav.theme_dark"}}</button>
+            </div>
+        </div>
+        <p class="text-muted">
+            {{if and .HasWebAuthn .HasTOTP}}
+                {{t "auth.2fa_subtitle_both"}}
+            {{else if .HasWebAuthn}}
+                {{t "auth.2fa_subtitle_webauthn_only"}}
+            {{else}}
+                {{t "auth.2fa_subtitle"}}
+            {{end}}
+        </p>
+
+        {{if .Error}}
+        <div class="alert alert-danger alert-dismissible" role="alert">
+            <span>{{.Error}}</span>
+            <button type="button" class="alert-close" data-dismiss="alert" aria-label="{{t "common.dismiss_error"}}">&times;</button>
+        </div>
+        {{end}}
+
+        {{if .HasWebAuthn}}
+        <div id="webauthn-status" class="alert alert-danger" role="alert" hidden
+             data-msg-unsupported="{{t "webauthn.js_unsupported"}}"
+             data-msg-cancelled="{{t "webauthn.js_cancelled"}}"
+             data-msg-failed="{{t "webauthn.js_failed"}}"></div>
+        <div class="form-layout webauthn-2fa-box">
+            <button type="button" id="webauthn-2fa-btn" class="btn btn-primary btn-block">{{t "auth.verify_webauthn_btn"}}</button>
+        </div>
+        {{end}}
+
+        {{if or .HasTOTP (not .HasWebAuthn)}}
+        {{if .HasWebAuthn}}
+        <div class="passkey-divider"><span>{{t "auth.passkey_divider"}}</span></div>
+        {{end}}
+        <form action="/login/2fa" method="post" class="form-layout">
+            <div class="form-group">
+                <label for="totp_code">{{t "auth.totp_code_label"}}</label>
+                <input type="text" id="totp_code" name="totp_code" required pattern="\d{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code" {{if not .HasWebAuthn}}autofocus{{end}}>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-block">{{t "auth.verify_btn"}}</button>
+            </div>
+        </form>
+        {{end}}
+
+        {{if .HasRecoveryCodes}}
+        <details class="recovery-details">
+            <summary>{{t "auth.use_recovery_code_toggle"}}</summary>
+            <form action="/login/2fa" method="post" class="form-layout">
+                <div class="form-group">
+                    <label for="recovery_code">{{t "auth.recovery_code_label"}}</label>
+                    <input type="text" id="recovery_code" name="recovery_code" required autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-secondary btn-block">{{t "auth.verify_recovery_btn"}}</button>
+                </div>
+            </form>
+        </details>
+        {{end}}
+    </div>
+    <script src="/static/js/script.js"></script>
+    {{if .HasWebAuthn}}
+    <script src="/static/js/webauthn.js"></script>
+    {{end}}
+</body>
+</html>

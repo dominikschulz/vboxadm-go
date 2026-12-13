@@ -1,0 +1,42 @@
+{{template "layout/header" .}}
+
+{{if .DomainAlias.ID}}
+<h2>{{t "domain_aliases.edit_heading" .DomainAlias.AliasName}}</h2>
+{{else}}
+<h2>{{t "domain_aliases.create_heading"}}</h2>
+{{end}}
+
+<form action="{{if .DomainAlias.ID}}/domain-aliases/edit/{{.DomainAlias.ID}}{{else}}/domain-aliases/new{{end}}" method="post" class="form-layout">
+    <div class="form-group">
+        <label for="name">{{t "domain_aliases.name_label"}}</label>
+        <input type="text" id="name" name="name" value="{{.DomainAlias.AliasName}}" required>
+        <small>{{t "domain_aliases.name_hint"}}</small>
+    </div>
+
+    <div class="form-group">
+        <label for="domain_id">{{t "domain_aliases.target_label"}}</label>
+        <select id="domain_id" name="domain_id" required>
+            <option value="">{{t "domain_aliases.select_target"}}</option>
+            {{range .Domains}}
+            <option value="{{.ID}}" {{if eq .ID $.DomainAlias.TargetDomainID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+        </select>
+        <small>{{t "domain_aliases.target_hint"}}</small>
+    </div>
+
+    <div class="form-group-checkbox">
+        <input type="checkbox" id="is_active" name="is_active" {{if .DomainAlias.IsActive}}checked{{end}}>
+        <label for="is_active">{{t "common.active"}}</label>
+    </div>
+
+    <div class="form-actions">
+        {{if .DomainAlias.ID}}
+        <button type="submit" class="btn btn-primary">{{t "domain_aliases.update_btn"}}</button>
+        {{else}}
+        <button type="submit" class="btn btn-primary">{{t "domain_aliases.create_btn"}}</button>
+        {{end}}
+        <a href="/domain-aliases" class="btn btn-secondary">{{t "common.cancel"}}</a>
+    </div>
+</form>
+
+{{template "layout/footer" .}}

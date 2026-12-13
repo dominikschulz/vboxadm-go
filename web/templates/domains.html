@@ -1,0 +1,115 @@
+{{template "layout/header" .}}
+            <div class="content-header">
+                <h2>{{t "domains.title"}}</h2>
+                {{if .Perms.CanCreateDomain}}
+                <a href="/domains/new" class="btn btn-primary">{{t "domains.create_btn"}}</a>
+                {{end}}
+            </div>
+
+            {{if .Perms.CanNavDomains}}
+            <form action="/domains" method="get" class="filter-bar">
+                <div class="filter-inputs">
+                    <input type="search" name="q" value="{{.SearchQuery}}" placeholder="{{t "domains.search_placeholder"}}" aria-label="{{t "domains.search_aria"}}">
+                    {{if .FilterDomains}}
+                    <select name="domain" data-autosubmit="true" aria-label="{{t "domains.filter_aria"}}">
+                        <option value="">{{t "common.all_domains"}}</option>
+                        {{range .FilterDomains}}
+                        <option value="{{.Name}}" {{if eq .Name $.DomainFilter}}selected{{end}}>{{.Name}}</option>
+                        {{end}}
+                    </select>
+                    {{end}}
+                    <button type="submit" class="btn btn-secondary">{{t "common.filter"}}</button>
+                    {{if or .SearchQuery .DomainFilter}}
+                    <a href="/domains" class="btn btn-outline">{{t "common.reset"}}</a>
+                    {{end}}
+                </div>
+            </form>
+            {{end}}
+
+            {{if .DomainFilter}}
+            <div class="filter-pills">
+                <span class="filter-pill">
+                    {{t "common.filtered_by_domain"}} <strong>{{.DomainFilter}}</strong>
+                    <a href="{{.ClearDomainURL}}" class="filter-pill-clear">{{t "common.clear_bracket"}}</a>
+                </span>
+            </div>
+            {{end}}
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>{{t "domains.col_name"}}</th>
+                        <th>{{t "domains.col_mailboxes"}}</th>
+                        <th>{{t "domains.col_aliases"}}</th>
+                        <th>{{t "domains.col_domain_aliases"}}</th>
+                        <th>{{t "common.active"}}</th>
+                        <th>{{t "domains.col_relay"}}</th>
+                        <th>{{t "common.actions"}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Domains}}
+                    <tr>
+                        <td data-label="{{t "domains.col_name"}}">
+                            {{.Name}}
+                            {{if .Require2FA}}<span class="badge badge-success">{{t "domains.require_2fa_badge"}}</span>{{end}}
+                        </td>
+                        <td data-label="{{t "domains.col_mailboxes"}}">
+                            <a href="/mailboxes?domain={{.Name}}">{{.MailboxCount}}</a>
+                        </td>
+                        <td data-label="{{t "domains.col_aliases"}}">
+                            <a href="/aliases?domain={{.Name}}">{{.AliasCount}}</a>
+                        </td>
+                        <td data-label="{{t "domains.col_domain_aliases"}}">
+                            <a href="/domain-aliases?target_domain={{.Name}}">{{.DomainAliasCount}}</a>
+                        </td>
+                        <td data-label="{{t "common.active"}}">
+                            {{if .IsActive}}
+                                <span class="status-active">{{t "common.yes"}}</span>
+                            {{else}}
+                                <span class="status-inactive">{{t "common.no"}}</span>
+                            {{end}}
+                        </td>
+                        <td data-label="{{t "domains.col_relay"}}">
+                            {{if .IsRelayDomain}}
+                                <span class="badge badge-info">{{t "domains.relay_badge"}}</span>
+                            {{else}}
+                                <span>-</span>
+                            {{end}}
+                        </td>
+                        <td class="actions" data-label="{{t "common.actions"}}">
+                            {{if .CanEdit}}
+                            <button type="button" class="btn btn-outline btn-sm dns-check-btn" data-domain-id="{{.ID}}" data-domain-name="{{.Name}}">{{t "domains.dns_check_btn"}}</button>
+                            <a href="/domains/edit/{{.ID}}" class="btn btn-secondary btn-sm">{{t "common.edit"}}</a>
+                            {{end}}
+                            {{if .CanDelete}}
+                            <form action="/domains/delete/{{.ID}}" method="post" class="delete-form" data-confirm="{{t "domains.delete_confirm" .Name}}">
+                                <button type="submit" class="btn btn-danger btn-sm">{{t "common.delete"}}</button>
+                            </form>
+                            {{end}}
+                            {{if and (not .CanEdit) (not .CanDelete)}}
+                            <span>-</span>
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="7" class="empty-state">{{t "domains.empty"}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+
+            <section id="dns-health-panel" class="form-layout security-card dns-health-panel" hidden
+                     data-label-checking="{{t "domains.dns_checking"}}"
+                     data-label-error="{{t "domains.dns_check_error"}}"
+                     data-label-pass="{{t "domains.dns_status_pass"}}"
+                     data-label-warn="{{t "domains.dns_status_warn"}}"
+                     data-label-missing="{{t "domains.dns_status_missing"}}">
+                <div class="security-status-row">
+                    <h3 id="dns-health-title">{{t "domains.dns_panel_title"}}</h3>
+                    <button type="button" id="dns-health-close" class="btn btn-secondary btn-sm">{{t "common.close"}}</button>
+                </div>
+                <div id="dns-health-body"></div>
+            </section>
+{{template "layout/footer" .}}

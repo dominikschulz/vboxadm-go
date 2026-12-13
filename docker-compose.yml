@@ -1,0 +1,51 @@
+services:
+  # 1. One-shot container that applies database migrations and exits.
+  migrate:
+    build: .
+    image: vboxadm-go:latest
+    command: ["/usr/bin/vboxadm-cli", "migrate", "--config", "/etc/vboxadm/config.yml"]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - /srv/vboxadm/config:/etc/vboxadm:ro
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # 2. Main web server starts only after migrations complete and DB is healthy.
+  app:
+    image: vboxadm-go:latest
+    command: ["/usr/bin/vboxadm", "--config", "/etc/vboxadm/config.yml"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - /srv/vboxadm/config:/etc/vboxadm:ro
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  db:
+    image: mariadb:10.11
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      - MYSQL_USER=vboxadm
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      - MYSQL_DATABASE=vboxadm
+    volumes:
+      - /srv/vboxadm/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped

@@ -1,0 +1,5 @@
+# Remove privacy relevant headers from MUAs
+/^Received:/            IGNORE
+/^X-Originating-IP:/    IGNORE
+/^X-Mailer:/            IGNORE
+/^User-Agent:/          IGNORE

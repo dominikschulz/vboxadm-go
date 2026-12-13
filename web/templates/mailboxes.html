@@ -1,0 +1,159 @@
+{{template "layout/header" .}}
+            <div class="content-header">
+                <h2>{{t "mailboxes.title"}}</h2>
+                {{if .Perms.CanCreateMailbox}}
+                <a href="/mailboxes/new" class="btn btn-primary">{{t "mailboxes.create_btn"}}</a>
+                {{end}}
+            </div>
+
+            {{if .ShowFilterBar}}
+            <form action="/mailboxes" method="get" class="filter-bar">
+                <div class="filter-inputs">
+                    <input type="search" name="q" value="{{.SearchQuery}}" placeholder="{{t "mailboxes.search_placeholder"}}" aria-label="{{t "mailboxes.search_aria"}}">
+                    {{if .FilterDomains}}
+                    <select name="domain" data-autosubmit="true" aria-label="{{t "domains.filter_aria"}}">
+                        <option value="">{{t "common.all_domains"}}</option>
+                        {{range .FilterDomains}}
+                        <option value="{{.Name}}" {{if eq .Name $.DomainFilter}}selected{{end}}>{{.Name}}</option>
+                        {{end}}
+                    </select>
+                    {{end}}
+                    {{if .Pagination}}
+                    <input type="hidden" name="per_page" value="{{.Pagination.PerPage}}">
+                    {{end}}
+                    <button type="submit" class="btn btn-secondary">{{t "common.filter"}}</button>
+                    {{if or .SearchQuery .DomainFilter}}
+                    <a href="/mailboxes" class="btn btn-outline">{{t "common.reset"}}</a>
+                    {{end}}
+                </div>
+            </form>
+            {{end}}
+
+            {{if .DomainFilter}}
+            <div class="filter-pills">
+                <span class="filter-pill">
+                    {{t "common.filtered_by_domain"}} <strong>{{.DomainFilter}}</strong>
+                    <a href="{{.ClearDomainURL}}" class="filter-pill-clear">{{t "common.clear_bracket"}}</a>
+                </span>
+            </div>
+            {{end}}
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>{{t "mailboxes.col_email"}}</th>
+                        <th>{{t "mailboxes.col_name"}}</th>
+                        <th>{{t "mailboxes.col_quota"}}</th>
+                        <th>{{t "mailboxes.col_vacation"}}</th>
+                        <th>{{t "mailboxes.col_2fa"}}</th>
+                        <th>{{t "common.active"}}</th>
+                        <th>{{t "mailboxes.col_admin"}}</th>
+                        <th>{{t "common.actions"}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Mailboxes}}
+                    {{$email := printf "%s@%s" .LocalPart .DomainName}}
+                    {{$wm := webmailURL $email}}
+                    <tr>
+                        <td data-label="{{t "mailboxes.col_email"}}">{{$email}}</td>
+                        <td data-label="{{t "mailboxes.col_name"}}">{{if .Name}}{{.Name}}{{else}}<span class="text-muted">-</span>{{end}}</td>
+                        <td data-label="{{t "mailboxes.col_quota"}}" class="quota-cell">
+                            {{if .QuotaUsed.Valid}}
+                                {{$tip := t "mailboxes.quota_usage_tooltip" .QuotaMessages.Int64 (formatDateTime .QuotaUpdatedAt)}}
+                                {{if gt .Quota 0}}
+                                    {{$pct := quotaPercent .QuotaUsed.Int64 .Quota}}
+                                    {{$pctExact := quotaPercentExact .QuotaUsed.Int64 .Quota}}
+                                    {{$cls := quotaStatusClass .QuotaUsed.Int64 .Quota}}
+                                    <div class="quota-usage" title="{{$tip}}">
+                                        <span class="quota-text">{{t "mailboxes.quota_of_limit" (formatBytes .QuotaUsed.Int64) (formatBytes .Quota) $pctExact}}</span>
+                                        <progress class="quota-bar {{$cls}}" value="{{$pct}}" max="100">{{$pctExact}}%</progress>
+                                    </div>
+                                {{else}}
+                                    <div class="quota-usage" title="{{$tip}}">
+                                        <span class="quota-text">{{formatBytes .QuotaUsed.Int64}}</span>
+                                        <span class="badge badge-muted">{{t "common.unlimited"}}</span>
+                                    </div>
+                                {{end}}
+                            {{else}}
+                                {{if gt .Quota 0}}
+                                    {{toMB .Quota}} MB
+                                {{else}}
+                                    <span class="badge badge-muted">{{t "common.unlimited"}}</span>
+                                {{end}}
+                            {{end}}
+                        </td>
+                        <td data-label="{{t "mailboxes.col_vacation"}}">
+                            {{if eq .VacationStatus "On"}}
+                                <span class="badge badge-vacation">{{t "mailboxes.vacation_on"}}</span>
+                            {{else if eq .VacationStatus "Scheduled"}}
+                                <span class="badge badge-warning" title="{{t "mailboxes.vacation_starts_prefix"}} {{formatDate .VacationStartDate}}">{{t "mailboxes.vacation_scheduled"}}</span>
+                            {{else if eq .VacationStatus "Ended"}}
+                                <span class="badge badge-muted" title="{{t "mailboxes.vacation_ended_prefix"}} {{formatDate .VacationEndDate}}">{{t "mailboxes.vacation_ended"}}</span>
+                            {{else}}
+                                <span>-</span>
+                            {{end}}
+                        </td>
+                        <td data-label="{{t "mailboxes.col_2fa"}}">
+                            {{if .Has2FA}}
+                                <span class="badge badge-success">{{t "common.enabled"}}</span>
+                            {{else}}
+                                <span>-</span>
+                            {{end}}
+                            {{if gt .AppPasswordCount 0}}
+                                <span class="badge badge-info" title="{{t "app_passwords.admin_count_title"}}">{{t "app_passwords.admin_count_badge" .AppPasswordCount}}</span>
+                            {{end}}
+                        </td>
+                        <td data-label="{{t "common.active"}}">
+                            {{if .IsActive}}
+                                <span class="status-active">{{t "common.yes"}}</span>
+                            {{else}}
+                                <span class="status-inactive">{{t "common.no"}}</span>
+                            {{end}}
+                        </td>
+                        <td data-label="{{t "mailboxes.col_admin"}}">
+                            {{if .IsSiteAdmin}}
+                                <span class="badge admin-badge">{{t "role.site_admin"}}</span>
+                            {{else if .IsDomainAdmin}}
+                                <span class="badge domain-badge">{{t "role.domain_admin"}}</span>
+                            {{else}}
+                                <span>-</span>
+                            {{end}}
+                        </td>
+                        <td class="actions" data-label="{{t "common.actions"}}">
+                            {{if $wm}}
+                            <a href="{{$wm}}" class="btn btn-outline btn-sm" {{if or (not $.Webmail.Enabled) $.Webmail.NewTab}}target="_blank" rel="noopener noreferrer"{{end}}>{{if $.Webmail.Label}}{{$.Webmail.Label}}{{else}}{{t "nav.webmail"}}{{end}} &nearr;</a>
+                            {{end}}
+                            {{if .CanEdit}}
+                            <a href="/mailboxes/edit/{{.ID}}" class="btn btn-secondary btn-sm">{{t "common.edit"}}</a>
+                            {{end}}
+                            {{if .CanReset2FA}}
+                            <form action="/mailboxes/reset-2fa/{{.ID}}" method="post" class="inline-form" data-confirm="{{t "mailboxes.reset_2fa_confirm" $email}}">
+                                <button type="submit" class="btn btn-warning btn-sm">{{t "mailboxes.reset_2fa_btn"}}</button>
+                            </form>
+                            {{end}}
+                            {{if .CanRevokeAppPws}}
+                            <form action="/mailboxes/revoke-app-passwords/{{.ID}}" method="post" class="inline-form" data-confirm="{{t "app_passwords.admin_revoke_all_confirm" $email}}">
+                                <button type="submit" class="btn btn-warning btn-sm">{{t "app_passwords.admin_revoke_all_btn"}}</button>
+                            </form>
+                            {{end}}
+                            {{if .CanDelete}}
+                            <form action="/mailboxes/delete/{{.ID}}" method="post" class="delete-form" data-confirm="{{t "mailboxes.delete_confirm" $email}}">
+                                <button type="submit" class="btn btn-danger btn-sm">{{t "common.delete"}}</button>
+                            </form>
+                            {{end}}
+                            {{if and (not .CanEdit) (not .CanDelete) (not .CanReset2FA) (not $wm)}}
+                            <span>-</span>
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="8" class="empty-state">{{t "mailboxes.empty"}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+
+            {{template "partial/pagination" .}}
+{{template "layout/footer" .}}

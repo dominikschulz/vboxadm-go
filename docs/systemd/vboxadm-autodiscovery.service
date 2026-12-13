@@ -1,0 +1,30 @@
+[Unit]
+Description=VBoxAdm-Go Autodiscovery Service
+Documentation=https://github.com/dominikschulz/vboxadm-go
+After=network.target
+
+[Service]
+Type=simple
+User=vboxadm
+Group=vboxadm
+ExecStart=/usr/bin/vboxadm-autodiscovery --config /etc/vboxadm/config.yml
+Restart=on-failure
+RestartSec=5s
+
+# Service Hardening
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+NoNewPrivileges=true
+RestrictRealtime=true
+RestrictNamespaces=true
+SystemCallArchitectures=native
+AmbientCapabilities=
+ReadOnlyPaths=/etc/vboxadm
+
+[Install]
+WantedBy=multi-user.target

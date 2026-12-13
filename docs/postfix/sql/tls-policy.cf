@@ -1,0 +1,6 @@
+user = postfix
+password = CHANGEME
+hosts = localhost
+dbname = vboxadm
+# https://www.postfix.org/TLS_README.html#client_tls
+query = SELECT policy, params FROM tlspolicies WHERE domain = '%s'

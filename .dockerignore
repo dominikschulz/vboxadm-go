@@ -1,0 +1,36 @@
+# Version control & editor metadata
+.git
+.gitignore
+.vscode
+.idea
+
+# Build outputs & release artifacts
+dist/
+coverage.out
+*.test
+/vboxadm
+/vboxadm-autodiscovery
+/vboxadm-cleanup
+/vboxadm-cli
+/vboxadm-vacation
+/query-tester
+cmd/vboxadm/vboxadm
+cmd/autodiscovery/autodiscovery
+cmd/cleanup/cleanup
+cmd/cli/cli
+cmd/vacation/vacation
+cmd/query-tester/query-tester
+
+# Secrets, local configuration & SQL backups
+config.yml
+vboxadm.db
+vboxadm-backup*.sql
+*.sql.bak
+migrate.sh
+
+# Documentation (not required inside container image; note: vendor/ is intentionally NOT ignored for Makefile's vendored build)
+docs/
+README.md
+AGENTS.md
+PLAN.md
+TODO.md

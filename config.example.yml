@@ -1,0 +1,207 @@
+server:
+  addr: ":8080"
+  # Serves Prometheus /metrics (may be bound to a monitoring/private network interface).
+  management_addr: "127.0.0.1:9090"
+  # Serves internal Dovecot auth endpoints (/internal/dovecot/*). Must bind strictly to localhost.
+  auth_addr: "127.0.0.1:9091"
+  autodiscovery_addr: ":8081"
+  # Trusted reverse proxy IPs or CIDRs allowed to set X-Forwarded-For / X-Real-IP.
+  # Defaults to loopback (127.0.0.0/8, ::1/128) when omitted.
+  trusted_proxies:
+    - "127.0.0.0/8"
+    - "::1/128"
+
+# Let's Encrypt TLS flags. WARNING: Enabling this will make the domain show up in certificate transparency logs.
+# This will attract crawlers and could potentially expose the domain to unwanted attention.
+# Make sure to expose the server under this domain before enabling TLS, otherwise the certificate request will fail.
+tls:
+  # Enable or disable TLS for the server.
+  enabled: false
+  # The domain name for the server, used for TLS certificate generation.
+  domain: "vboxadm.example.com"
+  # The directory to cache TLS certificates.
+  cache_dir: "/srv/tls-cache"
+  # The email address for Let's Encrypt registration.
+  email: ""
+
+database:
+  user: "vboxadm"
+  password: "password"
+  host: "localhost"
+  port: 3306
+  dbname: "vboxadm"
+  auto_migrate: true
+  migrations: "/usr/share/vboxadm/sql/migrations"
+  # Optional MySQL/MariaDB TLS mode ("true", "skip-verify", "preferred") and connection pool tuning.
+  # tls: "preferred"
+  max_open_conns: 25
+  max_idle_conns: 10
+  conn_max_lifetime_minutes: 30
+
+autodiscovery:
+  company_name: "vboxadm Mail" # The name displayed in the mail client
+  documentation_url: "https://example.com/mail-settings" # A help URL (optional)
+  imap:
+    hostname: "imap.example.com"
+    port: 993
+    # Socket type can be "SSL/TLS" or "STARTTLS"
+    socket_type: "SSL/TLS"
+  smtp:
+    hostname: "smtp.example.com"
+    port: 587
+    socket_type: "STARTTLS"
+  pop3:
+    # You can remove this section if you don't support POP3
+    hostname: "pop.example.com"
+    port: 995
+    socket_type: "SSL/TLS"
+
+web:
+  templates_prefix: "/usr/share/vboxadm"
+  static_prefix: "/usr/share/vboxadm"
+
+i18n:
+  # Default UI language when neither cookie nor Accept-Language matches ("en" or "de").
+  default_locale: "en"
+
+totp:
+  encryption_key: ""
+
+auth:
+  enable_regular_users: false
+  enable_totp: true
+  # Set to false only for local HTTP development without TLS.
+  cookie_secure: true
+  # Mandatory 2FA policy: "off" (default), "site_admins", "admins", or "all".
+  # Can also be enabled per-domain in the UI (domains.require_2fa) or via CEL below.
+  require_2fa: "off"
+  # Optional CEL boolean expression for custom mandatory 2FA policies (e.g. `user.domain == "corp.example.com"`).
+  require_2fa_cel: ""
+  # Password strength policy enforced on mailbox creation and password updates.
+  password_policy:
+    min_length: 12
+    require_mixed_classes: false
+    disallow_email_match: true
+
+# Internal Dovecot HTTP authentication, Master User lookup, and auth_policy endpoints
+# served on server.auth_addr (strictly localhost-only).
+dovecot:
+  enabled: false
+  # Shared bearer token sent by docs/dovecot/auth-vboxadm.lua and auth_policy_server_api_header.
+  auth_token: ""
+  mail_home_format: "/srv/vmail/%d/%n"
+  mail_uid: 150
+  mail_gid: 150
+
+# Built-in lightweight OpenID Connect (OIDC) / OAuth2 Provider (ES256 + PKCE S256).
+# Used by companion webmail clients for SSO.
+oidc:
+  enabled: false
+  # External canonical issuer URL (no trailing slash).
+  issuer: "https://vboxadm.example.com"
+  # ECDSA P-256 PEM private key file (auto-generated with 0600 permissions if absent).
+  signing_key_file: "/var/lib/vboxadm/oidc-es256.pem"
+  clients: []
+    # - id: "webmail"
+    #   name: "Webmail"
+    #   # Optional client secret hash ({ARGON2ID}... or sha256:<hex>); omit for public PKCE clients ("none").
+    #   secret_hash: "sha256:..."
+    #   redirect_uris:
+    #     - "https://webmail.example.com/auth/callback"
+    #   post_logout_redirect_uris:
+    #     - "https://webmail.example.com/"
+    #   skip_consent: true
+    #   allowed_scopes:
+    #     - "openid"
+    #     - "email"
+    #     - "profile"
+
+# WebAuthn / Passkeys (FIDO2 security keys & platform passkeys)
+webauthn:
+  enabled: false
+  rp_display_name: "vboxadm"
+  rp_id: "vboxadm.example.com"
+  rp_origins:
+    - "https://vboxadm.example.com"
+  # Allow passwordless login directly from /login using discoverable passkeys.
+  enable_passwordless: true
+
+# Flexible RBAC powered by CEL (github.com/google/cel-go).
+# Built-in policies preserve Site Admin, Domain Admin, and Self-Service behavior out of the box.
+authz:
+  inherit_defaults: true
+  # Assign custom roles to mailbox email addresses (exposed in CEL as `user.roles`).
+  role_bindings: {}
+    # auditor:
+    #   - "auditor@example.com"
+    # helpdesk:
+    #   - "helpdesk@example.com"
+  # Grant Domain Admin-style management across multiple domains (exposed as `user.managed_domains`).
+  multi_domain_admins: {}
+    # "ops@example.com":
+    #   - "example.org"
+    #   - "subsidiary.example.com"
+  # Custom CEL rules evaluated alongside (or instead of) default policies.
+  # Available CEL variables:
+  #   user (alias: subject): {id, email, local_part, domain, domain_id, is_site_admin, is_domain_admin, is_admin, roles, managed_domains}
+  #   action: string (e.g., "domain.list", "mailbox.reset_password", "mailbox.reset_2fa")
+  #   resource: {type, id, domain_id, domain, owner_id, owner_email, target_is_site_admin, target_is_domain_admin}
+  #   cfg: {enable_regular_users, enable_totp, enable_webauthn}
+  rules: []
+    # - name: "readonly-auditor"
+    #   effect: "allow"
+    #   expression: >
+    #     "auditor" in user.roles &&
+    #     action in [
+    #       "domain.nav", "domain.list", "domain.list_all",
+    #       "mailbox.list", "mailbox.list_all",
+    #       "alias.list", "alias.list_all",
+    #       "domain_alias.list", "domain_alias.list_all",
+    #       "tlspolicy.list", "trash.view",
+    #       "log.view", "log.view_all"
+    #     ]
+    # - name: "helpdesk-password-and-2fa-reset"
+    #   effect: "allow"
+    #   expression: >
+    #     "helpdesk" in user.roles &&
+    #     !resource.target_is_site_admin &&
+    #     action in ["mailbox.list", "mailbox.list_all", "mailbox.reset_password", "mailbox.reset_2fa"]
+
+# Companion Webmailer Integration (e.g., Roundcube or SnappyMail)
+webmail:
+  enabled: false
+  # Supports optional {email}, {local_part}, and {domain} placeholders.
+  # Roundcube example: "https://webmail.example.com/?_user={email}"
+  # SnappyMail example: "https://webmail.example.com/?Email={email}"
+  url: "https://webmail.example.com/"
+  label: "Webmail"
+  open_in_new_tab: true
+
+# Optional Out-of-Office / Vacation Auto-Responder Drafting Assistant
+ai:
+  enabled: false
+  # "builtin" (offline localized smart templates) or "openai" (OpenAI-compatible /v1/chat/completions API, e.g., Ollama).
+  provider: "builtin"
+  base_url: "https://api.openai.com/v1"
+  api_key: ""
+  model: "gpt-4o-mini"
+  timeout_seconds: 10
+
+cleanup:
+  # The base directory where mailboxes are stored.
+  # Example: "/var/vmail"
+  basedir: "/srv/vmail"
+
+  # If true, perform deletions; if false, run in dry-run mode.
+  delete: false
+
+  # Retention periods (in days) for stale vacation auto-reply tracking and audit logs.
+  vacation_notify_ttl_days: 30
+  log_retention_days: 365
+  
+  # A list of directories to never delete, relative to basedir.
+  # Can be a domain or a specific mailbox.
+  blacklist:
+    - "example.org"
+    - "example.com/postmaster"
+    - "another-domain.com/abuse"

@@ -1,0 +1,80 @@
+{{define "layout/header"}}
+<!DOCTYPE html>
+<html lang="{{if .Lang}}{{.Lang}}{{else}}en{{end}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} - vboxadm</title>
+    <script src="/static/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header class="main-header">
+        <div class="container header-inner">
+            <h1><a href="/">vboxadm</a></h1>
+            <nav class="main-nav" aria-label="{{t "nav.main_aria"}}">
+                <ul>
+                    {{if .Perms.CanNavDomains}}
+                    <li><a href="/domains" {{if eq .ActiveNav "domains"}}class="active"{{end}}>{{t "nav.domains"}}</a></li>
+                    {{end}}
+                    {{if .Perms.CanNavMailboxes}}
+                    <li><a href="/mailboxes" {{if eq .ActiveNav "mailboxes"}}class="active"{{end}}>{{t "nav.mailboxes"}}</a></li>
+                    {{end}}
+                    {{if .Perms.CanNavAliases}}
+                    <li><a href="/aliases" {{if eq .ActiveNav "aliases"}}class="active"{{end}}>{{t "nav.aliases"}}</a></li>
+                    {{end}}
+                    {{if .Perms.CanNavDomainAliases}}
+                    <li><a href="/domain-aliases" {{if eq .ActiveNav "domain-aliases"}}class="active"{{end}}>{{t "nav.domain_aliases"}}</a></li>
+                    {{end}}
+                    {{if .Perms.CanNavTLSPolicies}}
+                    <li><a href="/tlspolicies" {{if eq .ActiveNav "tlspolicies"}}class="active"{{end}}>{{t "nav.tlspolicies"}}</a></li>
+                    {{end}}
+                    {{if .Perms.CanNavTrash}}
+                    <li><a href="/trash" {{if eq .ActiveNav "trash"}}class="active"{{end}}>{{t "nav.trash"}}</a></li>
+                    {{end}}
+                    {{if .Perms.CanNavChangelog}}
+                    <li><a href="/changelog" {{if eq .ActiveNav "changelog"}}class="active"{{end}}>{{t "nav.changelog"}}</a></li>
+                    {{end}}
+                    <li><a href="/security" {{if eq .ActiveNav "2fa"}}class="active"{{end}}>{{t "nav.security"}}</a></li>
+                    {{if .Webmail.Enabled}}
+                    <li><a href="{{.Webmail.URL}}" class="webmail-nav-link" {{if .Webmail.NewTab}}target="_blank" rel="noopener noreferrer"{{end}}>{{.Webmail.Label}} &nearr;</a></li>
+                    {{end}}
+                </ul>
+                <div class="user-controls">
+                    {{if .CurrentUser.Email}}
+                    <span class="user-identity">
+                        <span class="user-email">{{.CurrentUser.Email}}</span>
+                        <span class="badge {{.Perms.RoleBadgeClass}}">{{if .Perms.CustomRoleLabel}}{{.Perms.CustomRoleLabel}}{{else}}{{t .Perms.RoleLabelKey}}{{end}}</span>
+                    </span>
+                    {{end}}
+                    <form action="/lang" method="post" class="lang-form">
+                        <input type="hidden" name="return_to" value="{{.CurrentPath}}">
+                        <select name="lang" class="lang-select" data-autosubmit="true" aria-label="{{t "nav.language"}}" title="{{t "nav.language"}}">
+                            {{range .SupportedLangs}}
+                            <option value="{{.}}" {{if eq . $.Lang}}selected{{end}}>{{upper .}}</option>
+                            {{end}}
+                        </select>
+                    </form>
+                    <button type="button" id="theme-toggle" class="btn-theme" data-label-dark="{{t "nav.theme_dark"}}" data-label-light="{{t "nav.theme_light"}}" title="{{t "nav.theme_toggle_title"}}" aria-label="{{t "nav.theme_toggle_title"}}">{{t "nav.theme_dark"}}</button>
+                    <form action="/logout" method="post" class="logout-form">
+                        <button type="submit" class="btn-logout">{{t "nav.logout"}}</button>
+                    </form>
+                </div>
+            </nav>
+        </div>
+    </header>
+    <main class="main-content">
+        <div class="container">
+            {{if .Success}}
+            <div class="alert alert-success alert-dismissible" role="status">
+                <span>{{.Success}}</span>
+                <button type="button" class="alert-close" data-dismiss="alert" aria-label="{{t "common.dismiss_notification"}}">&times;</button>
+            </div>
+            {{end}}
+            {{if .Error}}
+            <div class="alert alert-danger alert-dismissible" role="alert">
+                <span>{{.Error}}</span>
+                <button type="button" class="alert-close" data-dismiss="alert" aria-label="{{t "common.dismiss_error"}}">&times;</button>
+            </div>
+            {{end}}
+{{end}}

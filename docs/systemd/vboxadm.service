@@ -1,0 +1,28 @@
+[Unit]
+Description=VBoxAdm-Go Web Server
+Documentation=https://github.com/dominikschulz/vboxadm-go
+After=network.target mariadb.service
+
+[Service]
+Type=simple
+User=vboxadm
+Group=vboxadm
+ExecStart=/usr/bin/vboxadm --config /etc/vboxadm/config.yml
+Restart=on-failure
+RestartSec=5s
+
+# Service Hardening
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+NoNewPrivileges=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+SystemCallArchitectures=native
+RestrictRealtime=true
+RestrictNamespaces=true
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

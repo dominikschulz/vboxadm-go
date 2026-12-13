@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="{{if .Lang}}{{.Lang}}{{else}}en{{end}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} - vboxadm</title>
+    <script src="/static/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="auth-page">
+    <div class="login-container">
+        <div class="auth-header">
+            <h2>{{t "oidc.consent_heading"}}</h2>
+        </div>
+
+        <p>{{t "oidc.consent_prompt" .ClientName .CurrentUser.Email}}</p>
+
+        <fieldset class="form-fieldset">
+            <legend>{{t "oidc.consent_scopes_legend"}}</legend>
+            <ul class="consent-scope-list">
+                {{range .Scopes}}
+                <li><code>{{.}}</code></li>
+                {{end}}
+            </ul>
+        </fieldset>
+
+        <form action="/oauth/authorize" method="post" class="form-layout">
+            <input type="hidden" name="client_id" value="{{.ClientID}}">
+            <input type="hidden" name="redirect_uri" value="{{.RedirectURI}}">
+            <input type="hidden" name="response_type" value="{{.ResponseType}}">
+            <input type="hidden" name="scope" value="{{.Scope}}">
+            <input type="hidden" name="state" value="{{.State}}">
+            <input type="hidden" name="nonce" value="{{.Nonce}}">
+            <input type="hidden" name="code_challenge" value="{{.CodeChallenge}}">
+            <input type="hidden" name="code_challenge_method" value="{{.CodeChallengeMethod}}">
+
+            <div class="form-actions">
+                <button type="submit" name="decision" value="approve" class="btn btn-primary">{{t "oidc.consent_approve"}}</button>
+                <button type="submit" name="decision" value="deny" class="btn btn-secondary">{{t "oidc.consent_deny"}}</button>
+            </div>
+        </form>
+    </div>
+    <script src="/static/js/script.js"></script>
+</body>
+</html>

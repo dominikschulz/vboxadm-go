@@ -1,0 +1,33 @@
+# Database files & SQL dumps
+vboxadm.db
+vboxadm-backup*.sql
+*.sql.bak
+
+# Local configuration files
+config.yml
+
+# Local build binaries (root and cmd/* subdirectories)
+/vboxadm
+/vboxadm-autodiscovery
+/vboxadm-cleanup
+/vboxadm-cli
+/vboxadm-vacation
+/query-tester
+cmd/vboxadm/vboxadm
+cmd/autodiscovery/autodiscovery
+cmd/autodiscovery/vboxadm-autodiscovery
+cmd/cleanup/cleanup
+cmd/cleanup/vboxadm-cleanup
+cmd/cli/cli
+cmd/cli/vboxadm-cli
+cmd/vacation/vacation
+cmd/vacation/vboxadm-vacation
+cmd/query-tester/query-tester
+
+# Distribution & build output
+dist/
+coverage.out
+*.test
+
+# Local helper scripts
+migrate.sh

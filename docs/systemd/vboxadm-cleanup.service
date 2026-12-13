@@ -1,0 +1,29 @@
+[Unit]
+Description=Clean up orphaned VBoxAdm mailboxes
+Wants=vboxadm-cleanup.timer
+
+[Service]
+Type=oneshot
+# Run as the mail storage owner (e.g. vmail) with read access to /etc/vboxadm/config.yml (supplementary group vboxadm).
+User=vmail
+Group=vmail
+SupplementaryGroups=vboxadm
+ExecStart=/usr/bin/vboxadm-cleanup --config /etc/vboxadm/config.yml
+
+# Systemd hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictRealtime=true
+RestrictNamespaces=true
+SystemCallArchitectures=native
+ReadWritePaths=/srv/vmail
+ReadOnlyPaths=/etc/vboxadm
+
+[Install]
+WantedBy=multi-user.target
