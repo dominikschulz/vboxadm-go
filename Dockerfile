@@ -16,7 +16,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/vboxadm ./cmd/vboxadm &&
     CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/vboxadm-autodiscovery ./cmd/autodiscovery
 
 # Final stage
-FROM alpine:3.21
+FROM alpine:3.25
 
 # Add ca-certificates for outbound HTTPS (e.g. ACME TLS) and create non-root user
 RUN apk --no-cache add ca-certificates && \
