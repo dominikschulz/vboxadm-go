@@ -20,7 +20,7 @@ require (
 	golang.org/x/term v0.49.0
 	golang.org/x/time v0.16.0
 	gopkg.in/yaml.v3 v3.0.1
-	znkr.io/diff v1.1.3
+	znkr.io/diff v1.1.4
 )
 
 require (
