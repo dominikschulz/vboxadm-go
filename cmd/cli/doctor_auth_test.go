@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/dominikschulz/vboxadm-go/internal/config"
+	"github.com/dominikschulz/vboxadm-go/internal/ratelimit"
 )
 
 func TestAuthBaseURL(t *testing.T) {
@@ -181,5 +182,74 @@ func TestRunAuthTestAndResetRateLimit(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "cleared_account=true") {
 		t.Fatalf("unexpected reset output: %s", out.String())
+	}
+}
+
+func TestInspectRateLimitStatusAndPrint(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/dovecot/ratelimit-status" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(ratelimit.StatusSnapshot{
+			Account: &ratelimit.AxisStatus{
+				Key:           "info@foobar.de",
+				Tracked:       true,
+				Failures:      6,
+				Locked:        true,
+				LockedUntil:   "2026-12-28T10:45:00Z",
+				RetryAfterSec: 12,
+				Tokens:        4.5,
+				Burst:         6,
+				RateEverySec:  15,
+				LastSeen:      "2026-12-28T10:44:48Z",
+			},
+			IP: &ratelimit.AxisStatus{
+				Key:          "2001:db8::",
+				Tracked:      false,
+				Tokens:       10,
+				Burst:        10,
+				RateEverySec: 12,
+			},
+			KnownGood:            true,
+			KnownGoodLastSuccess: "2026-12-28T10:20:00Z",
+			KnownGoodIPs: []ratelimit.KnownGoodIP{
+				{IP: "2001:db8::", LastSuccess: "2026-12-28T10:20:00Z"},
+			},
+			EffectiveAllowed:     true,
+			TotalTrackedIPs:      4,
+			TotalTrackedAccounts: 1,
+			TotalKnownGood:       2,
+		})
+	}))
+	defer srv.Close()
+
+	detail := inspectRateLimitStatusHTTP(t.Context(), srv.Client(), srv.URL, "tok", "info@foobar.de", "2001:db8::7ab0")
+	if detail.Error != "" || detail.Snapshot == nil {
+		t.Fatalf("unexpected detail: %+v", detail)
+	}
+
+	var out bytes.Buffer
+	printAuthInspect(&out, authInspectResult{
+		Email:           "info@foobar.de",
+		Service:         "imap",
+		RemoteIP:        "2001:db8::7ab0",
+		RateLimitDetail: detail,
+	})
+	rendered := out.String()
+	for _, want := range []string{
+		"[Live Rate Limit Axes (/internal/dovecot/ratelimit-status)]",
+		"known-good IP bypasses account-axis lockouts",
+		"Account axis:",
+		"LOCKED (12s remaining",
+		"IP axis:",
+		"2001:db8::",
+		"Known-Good IPs:",
+		"Tracker totals: ips=4 accounts=1 known_good=2",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("expected %q in rendered output:\n%s", want, rendered)
+		}
 	}
 }

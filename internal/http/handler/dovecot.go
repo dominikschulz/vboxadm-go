@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -191,6 +192,10 @@ type dovecotAuthRequest struct {
 type dovecotAuthResponse struct {
 	Authenticated   bool   `json:"authenticated"`
 	Reason          string `json:"reason,omitempty"`
+	BlockedBy       string `json:"blocked_by,omitempty"`
+	LimitType       string `json:"limit_type,omitempty"`
+	RetryAfterSec   int    `json:"retry_after_sec,omitempty"`
+	Failures        int    `json:"failures,omitempty"`
 	User            string `json:"user,omitempty"`
 	AuthMethod      string `json:"auth_method,omitempty"`
 	UserDBHome      string `json:"userdb_home,omitempty"`
@@ -228,12 +233,17 @@ func (h *DovecotHandler) Auth(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if dec := h.tracker.Check(req.RIP, userEmail, service); !dec.Allowed {
-		if sec := int(dec.RetryAfter.Seconds()); sec > 0 {
-			w.Header().Set("Retry-After", strconv.Itoa(sec))
+		retrySec := int(math.Ceil(dec.RetryAfter.Seconds()))
+		if retrySec > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(retrySec))
 		}
 		writeJSONResponse(w, http.StatusTooManyRequests, dovecotAuthResponse{
 			Authenticated: false,
 			Reason:        "rate_limited",
+			BlockedBy:     dec.BlockedBy,
+			LimitType:     dec.LimitType,
+			RetryAfterSec: retrySec,
+			Failures:      dec.Failures,
 		})
 		return
 	}
@@ -492,9 +502,14 @@ func (h *DovecotHandler) AuthPolicy(w http.ResponseWriter, r *http.Request) {
 	case "allow":
 		dec := h.tracker.PeekStatus(req.Remote, req.Login, service)
 		if !dec.Allowed {
+			retrySec := int(math.Ceil(dec.RetryAfter.Seconds()))
+			msg := "temporarily blocked due to repeated authentication failures"
+			if dec.BlockedBy != "" {
+				msg = fmt.Sprintf("temporarily blocked by %s rate limit (%ds remaining)", dec.BlockedBy, retrySec)
+			}
 			writeJSONResponse(w, http.StatusOK, dovecotAuthPolicyResponse{
 				Status: -1,
-				Msg:    "temporarily blocked due to repeated authentication failures",
+				Msg:    msg,
 			})
 			return
 		}
@@ -516,6 +531,34 @@ func (h *DovecotHandler) AuthPolicy(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSONResponse(w, http.StatusBadRequest, dovecotAuthPolicyResponse{Status: 0, Msg: "unknown command"})
 	}
+}
+
+type dovecotRateLimitStatusRequest struct {
+	Account string `json:"account,omitempty"`
+	IP      string `json:"ip,omitempty"`
+}
+
+// RateLimitStatus handles POST /internal/dovecot/ratelimit-status on server.auth_addr
+// (Bearer-authenticated), returning a read-only diagnostic snapshot of rate-limit state
+// across IP, account, and known-good axes without consuming tokens or mutating counters.
+func (h *DovecotHandler) RateLimitStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.authenticateBearer(w, r) {
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
+	var req dovecotRateLimitStatusRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid_json")
+		return
+	}
+
+	snap := h.tracker.Inspect(strings.TrimSpace(req.IP), strings.TrimSpace(req.Account))
+	writeJSONResponse(w, http.StatusOK, snap)
 }
 
 type dovecotRateLimitResetRequest struct {

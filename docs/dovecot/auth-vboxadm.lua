@@ -129,7 +129,17 @@ function auth_password_verify(request, password)
   elseif status == 401 then
     return dovecot.auth.PASSDB_RESULT_PASSWORD_MISMATCH, ""
   elseif status == 429 then
-    return dovecot.auth.PASSDB_RESULT_INTERNAL_FAILURE, "rate limited"
+    local axis = extract_json_string(body, "blocked_by")
+    local ltype = extract_json_string(body, "limit_type")
+    local retry = extract_json_number(body, "retry_after_sec")
+    local detail = "rate limited"
+    if axis then
+      detail = detail .. " (axis=" .. axis
+      if ltype then detail = detail .. ", type=" .. ltype end
+      if retry then detail = detail .. ", retry_after=" .. retry .. "s" end
+      detail = detail .. ")"
+    end
+    return dovecot.auth.PASSDB_RESULT_INTERNAL_FAILURE, detail
   else
     return dovecot.auth.PASSDB_RESULT_INTERNAL_FAILURE, "vboxadm auth error"
   end

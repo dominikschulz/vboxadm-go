@@ -17,6 +17,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/dominikschulz/vboxadm-go/internal/config"
+	"github.com/dominikschulz/vboxadm-go/internal/ratelimit"
 	"github.com/dominikschulz/vboxadm-go/internal/store"
 )
 
@@ -118,13 +119,20 @@ type authInspectAppPassword struct {
 }
 
 type authInspectResult struct {
-	Email        string `json:"email"`
-	Service      string `json:"service"`
-	RemoteIP     string `json:"remote_ip,omitempty"`
-	Database     *authInspectDBResult
-	UserCheck    *authInspectHTTPResult `json:"user_check,omitempty"`
-	RateLimit    *authInspectRateLimit  `json:"rate_limit,omitempty"`
-	ErrorMessage string                 `json:"error,omitempty"`
+	Email           string                      `json:"email"`
+	Service         string                      `json:"service"`
+	RemoteIP        string                      `json:"remote_ip,omitempty"`
+	Database        *authInspectDBResult        `json:"database,omitempty"`
+	UserCheck       *authInspectHTTPResult      `json:"user_check,omitempty"`
+	RateLimit       *authInspectRateLimit       `json:"rate_limit,omitempty"`
+	RateLimitDetail *authInspectRateLimitDetail `json:"rate_limit_detail,omitempty"`
+	ErrorMessage    string                      `json:"error,omitempty"`
+}
+
+type authInspectRateLimitDetail struct {
+	HTTPStatus int                       `json:"http_status"`
+	Snapshot   *ratelimit.StatusSnapshot `json:"snapshot,omitempty"`
+	Error      string                    `json:"error,omitempty"`
 }
 
 type authInspectDBResult struct {
@@ -216,7 +224,7 @@ func runAuthInspect(cfg *config.Config, email, rip, service string, httpClient *
 
 	res.Database = inspectAuthDB(ctx, cfg, parts[0], parts[1])
 	if cfg.Dovecot.Enabled {
-		res.UserCheck, res.RateLimit = inspectAuthHTTP(ctx, cfg, email, rip, service, httpClient)
+		res.UserCheck, res.RateLimit, res.RateLimitDetail = inspectAuthHTTP(ctx, cfg, email, rip, service, httpClient)
 	}
 	return res
 }
@@ -274,7 +282,7 @@ func inspectAuthDB(ctx context.Context, cfg *config.Config, localPart, domain st
 	return dbRes
 }
 
-func inspectAuthHTTP(ctx context.Context, cfg *config.Config, email, rip, service string, httpClient *http.Client) (*authInspectHTTPResult, *authInspectRateLimit) {
+func inspectAuthHTTP(ctx context.Context, cfg *config.Config, email, rip, service string, httpClient *http.Client) (*authInspectHTTPResult, *authInspectRateLimit, *authInspectRateLimitDetail) {
 	authURL := authBaseURL(cfg.Server.AuthAddr)
 
 	ucStatus, ucBody, ucErr := postManagementJSON(ctx, httpClient, authURL, "/internal/dovecot/user-check", cfg.Dovecot.AuthToken, map[string]any{
@@ -292,7 +300,13 @@ func inspectAuthHTTP(ctx context.Context, cfg *config.Config, email, rip, servic
 		}
 	}
 
-	rlStatus, rlBody, rlErr := postManagementJSON(ctx, httpClient, authURL, "/internal/dovecot/auth-policy?command=allow", cfg.Dovecot.AuthToken, map[string]any{
+	rlRes := inspectAuthPolicyHTTP(ctx, httpClient, authURL, cfg.Dovecot.AuthToken, email, rip, service)
+	rlDetail := inspectRateLimitStatusHTTP(ctx, httpClient, authURL, cfg.Dovecot.AuthToken, email, rip)
+	return ucRes, rlRes, rlDetail
+}
+
+func inspectAuthPolicyHTTP(ctx context.Context, httpClient *http.Client, authURL, token, email, rip, service string) *authInspectRateLimit {
+	rlStatus, rlBody, rlErr := postManagementJSON(ctx, httpClient, authURL, "/internal/dovecot/auth-policy?command=allow", token, map[string]any{
 		"login":   email,
 		"remote":  rip,
 		"service": service,
@@ -301,7 +315,7 @@ func inspectAuthHTTP(ctx context.Context, cfg *config.Config, email, rip, servic
 	if rlErr != nil {
 		rlRes.State = "error"
 		rlRes.Error = rlErr.Error()
-		return ucRes, rlRes
+		return rlRes
 	}
 
 	var parsed struct {
@@ -311,7 +325,7 @@ func inspectAuthHTTP(ctx context.Context, cfg *config.Config, email, rip, servic
 	if json.Unmarshal(rlBody, &parsed) != nil {
 		rlRes.State = "error"
 		rlRes.Error = fmt.Sprintf("invalid JSON response (HTTP %d)", rlStatus)
-		return ucRes, rlRes
+		return rlRes
 	}
 
 	rlRes.Message = parsed.Msg
@@ -327,7 +341,57 @@ func inspectAuthHTTP(ctx context.Context, cfg *config.Config, email, rip, servic
 	default:
 		rlRes.State = "allowed"
 	}
-	return ucRes, rlRes
+	return rlRes
+}
+
+func inspectRateLimitStatusHTTP(ctx context.Context, httpClient *http.Client, authURL, token, email, rip string) *authInspectRateLimitDetail {
+	status, body, err := postManagementJSON(ctx, httpClient, authURL, "/internal/dovecot/ratelimit-status", token, map[string]any{
+		"account": email,
+		"ip":      rip,
+	})
+	detail := &authInspectRateLimitDetail{HTTPStatus: status}
+	if err != nil {
+		detail.Error = err.Error()
+		return detail
+	}
+	if status == http.StatusNotFound {
+		detail.Error = "endpoint not available (upgrade/restart vboxadm to enable per-axis rate-limit inspection)"
+		return detail
+	}
+	if status != http.StatusOK {
+		detail.Error = fmt.Sprintf("HTTP %d: %s", status, strings.TrimSpace(string(body)))
+		return detail
+	}
+	var snap ratelimit.StatusSnapshot
+	if err := json.Unmarshal(body, &snap); err != nil {
+		detail.Error = fmt.Sprintf("invalid JSON response (HTTP %d)", status)
+		return detail
+	}
+	detail.Snapshot = &snap
+	return detail
+}
+
+func printAxisStatus(w io.Writer, label string, axis *ratelimit.AxisStatus) {
+	if axis == nil {
+		fmt.Fprintf(w, "  %-14s not checked (pass --rip <ip> to inspect IP axis & known-good status)\n", label+":")
+		return
+	}
+	state := "ok"
+	switch {
+	case axis.Locked:
+		state = fmt.Sprintf("LOCKED (%ds remaining, until %s)", axis.RetryAfterSec, axis.LockedUntil)
+	case axis.TokenDepleted:
+		state = fmt.Sprintf("RATE_LIMITED (token bucket depleted, retry in %ds)", axis.RetryAfterSec)
+	case axis.TarpitSec > 0:
+		state = fmt.Sprintf("tarpit (%ds delay)", axis.TarpitSec)
+	case !axis.Tracked:
+		state = "clean (untracked)"
+	}
+	fmt.Fprintf(w, "  %-14s key=%s state=%s\n", label+":", axis.Key, state)
+	if axis.Tracked {
+		fmt.Fprintf(w, "                 failures=%d tokens=%.2f/%d (refill 1/%ds) last_seen=%s\n",
+			axis.Failures, axis.Tokens, axis.Burst, axis.RateEverySec, axis.LastSeen)
+	}
 }
 
 func printAuthInspect(w io.Writer, res authInspectResult) {
@@ -367,6 +431,40 @@ func printAuthInspect(w io.Writer, res authInspectResult) {
 				fmt.Fprintf(w, " (%s)", res.RateLimit.Message)
 			}
 			fmt.Fprintln(w)
+		}
+	}
+
+	if res.RateLimitDetail != nil {
+		fmt.Fprintln(w, "\n[Live Rate Limit Axes (/internal/dovecot/ratelimit-status)]")
+		if res.RateLimitDetail.Error != "" {
+			fmt.Fprintf(w, "  Error: %s\n", res.RateLimitDetail.Error)
+		} else if snap := res.RateLimitDetail.Snapshot; snap != nil {
+			if snap.EffectiveAllowed {
+				switch {
+				case snap.KnownGood:
+					fmt.Fprintf(w, "  Effective:     allowed (known-good IP bypasses account-axis lockouts; last_ok=%s)\n", snap.KnownGoodLastSuccess)
+				case snap.EffectiveTarpitSec > 0:
+					fmt.Fprintf(w, "  Effective:     allowed with %ds tarpit\n", snap.EffectiveTarpitSec)
+				default:
+					fmt.Fprintln(w, "  Effective:     allowed")
+				}
+			} else {
+				fmt.Fprintf(w, "  Effective:     BLOCKED by %s (%s, retry_after=%ds)\n",
+					snap.EffectiveBlockedBy, snap.EffectiveLimitType, snap.EffectiveRetryAfterSec)
+			}
+			printAxisStatus(w, "Account axis", snap.Account)
+			printAxisStatus(w, "IP axis", snap.IP)
+			if len(snap.KnownGoodIPs) > 0 {
+				var parts []string
+				for _, kg := range snap.KnownGoodIPs {
+					parts = append(parts, fmt.Sprintf("%s (ok %s)", kg.IP, kg.LastSuccess))
+				}
+				fmt.Fprintf(w, "  Known-Good IPs: %s\n", strings.Join(parts, ", "))
+			} else {
+				fmt.Fprintln(w, "  Known-Good IPs: none")
+			}
+			fmt.Fprintf(w, "  Tracker totals: ips=%d accounts=%d known_good=%d\n",
+				snap.TotalTrackedIPs, snap.TotalTrackedAccounts, snap.TotalKnownGood)
 		}
 	}
 }
@@ -502,7 +600,11 @@ func runAuthTest(cfg *config.Config, baseURL, email, password, rip, service stri
 			case "ip_not_allowed":
 				fmt.Fprintf(stdout, "  Hint: Remote IP %q is not in the Application Password's Allowed CIDRs.\n", rip)
 			case "rate_limited":
-				fmt.Fprintln(stdout, "  Hint: Account or IP is currently rate-limited. Run 'vboxadm-cli auth reset-ratelimit --email "+email+"' to clear.")
+				if axis, ok := parsed["blocked_by"]; ok && axis != "" {
+					fmt.Fprintf(stdout, "  Details: axis=%v type=%v failures=%v retry_after=%vs\n",
+						axis, parsed["limit_type"], parsed["failures"], parsed["retry_after_sec"])
+				}
+				fmt.Fprintln(stdout, "  Hint: Account or IP is currently rate-limited. Run 'vboxadm-cli auth inspect "+email+" --rip "+rip+"' or 'vboxadm-cli auth reset-ratelimit --email "+email+"'.")
 			}
 		}
 	}

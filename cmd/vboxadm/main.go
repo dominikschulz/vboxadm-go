@@ -41,6 +41,11 @@ func newHTTPServer(addr string, h http.Handler) *http.Server {
 func newManagementMux() *http.ServeMux {
 	mgmtMux := http.NewServeMux()
 	mgmtMux.Handle("/metrics", promhttp.Handler())
+	mgmtMux.HandleFunc("/internal/dovecot/", func(w http.ResponseWriter, r *http.Request) {
+		//nolint:gosec // %q quotes control characters and newlines safely
+		log.Printf("WARNING: Received %q %q on server.management_addr (metrics-only); update Dovecot config (auth_policy_server_url / auth-vboxadm.lua) to use server.auth_addr", r.Method, r.URL.Path)
+		http.NotFound(w, r)
+	})
 	return mgmtMux
 }
 
@@ -49,7 +54,14 @@ func newAuthMux(dovecotHandler *handler.DovecotHandler) *http.ServeMux {
 	authMux.HandleFunc("/internal/dovecot/auth", dovecotHandler.Auth)
 	authMux.HandleFunc("/internal/dovecot/user-check", dovecotHandler.UserCheck)
 	authMux.HandleFunc("/internal/dovecot/auth-policy", dovecotHandler.AuthPolicy)
+	authMux.HandleFunc("/internal/dovecot/auth-policy/", dovecotHandler.AuthPolicy)
+	authMux.HandleFunc("/internal/dovecot/ratelimit-status", dovecotHandler.RateLimitStatus)
 	authMux.HandleFunc("/internal/dovecot/ratelimit-reset", dovecotHandler.RateLimitReset)
+	authMux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		//nolint:gosec // %q quotes control characters and newlines safely
+		log.Printf("WARNING: Dovecot auth listener 404: method=%q path=%q", r.Method, r.URL.Path)
+		http.NotFound(w, r)
+	})
 	return authMux
 }
 

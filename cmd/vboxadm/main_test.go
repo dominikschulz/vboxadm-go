@@ -50,6 +50,8 @@ func TestManagementAndAuthMuxSeparation(t *testing.T) {
 		"/internal/dovecot/auth",
 		"/internal/dovecot/user-check",
 		"/internal/dovecot/auth-policy",
+		"/internal/dovecot/auth-policy/",
+		"/internal/dovecot/ratelimit-status",
 		"/internal/dovecot/ratelimit-reset",
 	}
 

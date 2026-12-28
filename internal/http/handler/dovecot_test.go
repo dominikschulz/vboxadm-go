@@ -146,3 +146,70 @@ func TestDovecotRateLimitReset(t *testing.T) {
 		t.Fatalf("expected empty tracker after all reset, got ips=%d accts=%d", ipN, acctN)
 	}
 }
+
+func TestDovecotAuthRateLimitDiagnosticsAndStatus(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Dovecot.Enabled = true
+	cfg.Dovecot.AuthToken = "status-secret-token"
+
+	tr := ratelimit.New(ratelimit.Options{})
+	dh := NewDovecotHandler(cfg, nil, tr)
+
+	// Record a known-good login for owner, then 5 external failures against the account.
+	tr.RecordSuccess("2001:db8::7ab0", "info@example.com")
+	for i := range 5 {
+		tr.RecordFailure("70.182.12."+string(rune('1'+i)), "info@example.com", "smtp", "invalid_password")
+	}
+
+	// Unknown IP hitting /internal/dovecot/auth gets 429 with detailed diagnostic fields.
+	authPayload, _ := json.Marshal(map[string]any{
+		"user":     "info@example.com",
+		"password": "secret",
+		"rip":      "103.28.121.33",
+		"service":  "smtp",
+	})
+	reqAuth := httptest.NewRequest(http.MethodPost, "/internal/dovecot/auth", bytes.NewReader(authPayload))
+	reqAuth.Header.Set("Content-Type", "application/json")
+	reqAuth.Header.Set("Authorization", "Bearer "+cfg.Dovecot.AuthToken)
+	recAuth := httptest.NewRecorder()
+	dh.Auth(recAuth, reqAuth)
+	if recAuth.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429, got %d: %s", recAuth.Code, recAuth.Body.String())
+	}
+	var authResp dovecotAuthResponse
+	if err := json.Unmarshal(recAuth.Body.Bytes(), &authResp); err != nil {
+		t.Fatalf("unmarshal auth response: %v", err)
+	}
+	if authResp.Reason != "rate_limited" || authResp.BlockedBy != "account" || authResp.LimitType != "lockout" || authResp.RetryAfterSec <= 0 || authResp.Failures != 5 {
+		t.Fatalf("unexpected 429 diagnostic payload: %+v", authResp)
+	}
+
+	// /internal/dovecot/ratelimit-status requires Bearer auth.
+	unauthReq := httptest.NewRequest(http.MethodPost, "/internal/dovecot/ratelimit-status", bytes.NewReader([]byte(`{"account":"info@example.com"}`)))
+	unauthRec := httptest.NewRecorder()
+	dh.RateLimitStatus(unauthRec, unauthReq)
+	if unauthRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 without bearer token, got %d", unauthRec.Code)
+	}
+
+	// Authenticated /internal/dovecot/ratelimit-status returns full snapshot.
+	statusPayload, _ := json.Marshal(map[string]any{
+		"account": "info@example.com",
+		"ip":      "2001:db8::52e5",
+	})
+	reqStatus := httptest.NewRequest(http.MethodPost, "/internal/dovecot/ratelimit-status", bytes.NewReader(statusPayload))
+	reqStatus.Header.Set("Content-Type", "application/json")
+	reqStatus.Header.Set("Authorization", "Bearer "+cfg.Dovecot.AuthToken)
+	recStatus := httptest.NewRecorder()
+	dh.RateLimitStatus(recStatus, reqStatus)
+	if recStatus.Code != http.StatusOK {
+		t.Fatalf("expected 200 from ratelimit-status, got %d: %s", recStatus.Code, recStatus.Body.String())
+	}
+	var snap ratelimit.StatusSnapshot
+	if err := json.Unmarshal(recStatus.Body.Bytes(), &snap); err != nil {
+		t.Fatalf("unmarshal status snapshot: %v", err)
+	}
+	if !snap.EffectiveAllowed || !snap.KnownGood || snap.Account == nil || !snap.Account.Locked || snap.IP == nil || snap.IP.Key != "2001:db8::" {
+		t.Fatalf("unexpected ratelimit-status snapshot: %+v", snap)
+	}
+}
